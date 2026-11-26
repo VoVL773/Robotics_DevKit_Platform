@@ -2,16 +2,16 @@
 
 ## 版本与生命周期
 
-模板身份为 `name@MAJOR.MINOR.PATCH`，例如 `ros2-cpp@1.0.0`。
+模板身份为 `name@MAJOR.MINOR.PATCH`，例如 `ros2-cpp@1.1.0`。
 当前支持三个非负整数的正式版本，不支持预发布标签或版本范围。
 项目创建时省略版本会选择**已发布且启用的最高数字版本**；建议团队脚本固定版本。
 `info`、启停和发布命令省略版本时选择最高已安装版本，包括草稿，因此管理时建议写全版本。
 
 ```bash
 robot-cli template list
-robot-cli template info ros2-cpp@1.0.0
-robot-cli template disable ros2-cpp@1.0.0
-robot-cli template enable ros2-cpp@1.0.0
+robot-cli template info ros2-cpp@1.1.0
+robot-cli template disable ros2-cpp@1.1.0
+robot-cli template enable ros2-cpp@1.1.0
 ```
 
 新建和外部导入的模板均为停用草稿。发布前完成团队评审，再记录评审人：

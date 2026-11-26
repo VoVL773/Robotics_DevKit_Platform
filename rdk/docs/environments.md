@@ -81,7 +81,7 @@ robot-cli env verify ros2-humble-dev --workspace .
 - `init all` 默认准备 Humble/Jazzy 两套 **CPU** 环境。宿主机合格则跳过相应容器，否则创建工具管理的持久容器。
 - `build` 只构建镜像；`init` 创建容器；`shell` 打开交互终端；`verify` 实际生成并构建测试三种 ROS 模板。
 - `--container` 可强制使用容器，即使宿主机已合格；不同工作目录使用不同默认容器名。
-- 模板 `1.0.0` 的 Jazzy 约束保持不变；新 `1.1.0` 支持 Humble/Jazzy，默认仍为 Jazzy。
+- 内置 C++ / Python 模板仅保留 `1.1.0`，支持 Humble/Jazzy，默认仍为 Jazzy。
 
 默认环境文件保存在当前目录 `.robot-cli/environments/<profile>/1.0.0/`，已加入 Git 忽略。
 可以使用 `--root ./team-environments` 输出到团队希望评审和版本管理的位置。

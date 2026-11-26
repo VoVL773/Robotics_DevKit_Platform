@@ -16,7 +16,7 @@ from rdk_cli import template_store as store
 
 
 @pytest.fixture(autouse=True)
-def isolated_store(monkeypatch, tmp_path):
+def isolated_store(monkeypatch, tmp_path, directory_template):
     monkeypatch.setenv('ROBOT_CLI_TEMPLATE_HOME', str(tmp_path / 'store'))
 
 
@@ -51,7 +51,7 @@ def test_tui_loads_templates_switches_forms_and_keeps_input_on_refresh():
         async with app.run_test(size=(120, 42)) as pilot:
             await pilot.pause()
             assert len(app.records) == len(store.inventory())
-            assert app.project_record['name'] == 'pytorch-training'
+            assert app.project_record['name'] == 'aaa-demo'
             app.query_one('#param-package_name', Input).value = 'keep_me'
             await pilot.press('f5')
             await pilot.pause()
@@ -59,17 +59,17 @@ def test_tui_loads_templates_switches_forms_and_keeps_input_on_refresh():
             app.query_one('#project-template', Select).value = 'ros2-cpp'
             await pilot.pause()
             assert app.query_one('#project-version', Select).value == '1.1.0'
-            app.query_one('#project-version', Select).value = '1.0.0'
+            app.query_one('#project-template', Select).value = 'ros2-python'
             await pilot.pause()
             assert app.query_one('#param-node_name', Input).value == 'hello_node'
             assert app.query_one('#param-ros_distro', Select).value == 'jazzy'
             assert app.query_one('#param-package_name', Input).value == ''
-            app.query_one('#param-package_name', Input).value = 'keep_old_version'
+            app.query_one('#param-package_name', Input).value = 'keep_current_version'
             await pilot.press('f5')
             await pilot.pause()
-            assert app.query_one('#project-template', Select).value == 'ros2-cpp'
-            assert app.query_one('#project-version', Select).value == '1.0.0'
-            assert app.query_one('#param-package_name', Input).value == 'keep_old_version'
+            assert app.query_one('#project-template', Select).value == 'ros2-python'
+            assert app.query_one('#project-version', Select).value == '1.1.0'
+            assert app.query_one('#param-package_name', Input).value == 'keep_current_version'
             await pilot.press('ctrl+l')
             assert app.query_one('#tabs', TabbedContent).active == 'logs-tab'
     asyncio.run(scenario())
@@ -104,10 +104,10 @@ def test_template_versions_follow_selection_and_available_versions(monkeypatch, 
             assert templates.value == 'ros2-cpp'
             assert versions.value == '1.10.0'
 
-            templates.value = 'pytorch-training'
+            templates.value = 'aaa-demo'
             await pilot.pause()
             assert versions.value == '1.0.0'
-            assert app.project_record['name'] == 'pytorch-training'
+            assert app.project_record['name'] == 'aaa-demo'
             assert not app.query('#param-node_name')
 
             for record in records:
@@ -140,7 +140,7 @@ def test_invalid_form_then_real_creation_and_fixed_action_buttons(tmp_path, size
             await wait_until(pilot, lambda: app.last_result is not None and not app.busy)
             assert app.last_result == 'success'
             project = tmp_path / 'projects/tui_demo'
-            assert (project / 'training/train.py').exists()
+            assert (project / 'src/demo.py').exists()
             assert json.loads((project / '.robot-cli.json').read_text())['version'] == '1.0.0'
             assert app.query_one('#tabs', TabbedContent).active == 'logs-tab'
             assert not app.query_one('#create-project', Button).disabled
@@ -158,7 +158,7 @@ def test_successful_creation_can_auto_exit(tmp_path):
             await pilot.pause(0.25)
             await wait_until(pilot, lambda: app.return_value is not None)
             assert '创建项目成功' in app.return_value
-            assert (tmp_path / 'auto_exit/training/train.py').exists()
+            assert (tmp_path / 'auto_exit/src/demo.py').exists()
     asyncio.run(scenario())
 
 
@@ -169,15 +169,16 @@ def test_template_state_changes_in_management_view():
             await pilot.pause()
             app.query_one('#tabs', TabbedContent).active = 'manage-tab'
             table = app.query_one('#template-table', DataTable)
-            table.move_cursor(row=0)
+            table.move_cursor(row=next(index for index, item in enumerate(app.records)
+                                       if item['name'] == 'aaa-demo'))
             await pilot.pause()
             await pilot.click('#disable-template')
             await pilot.pause(0.25)
-            assert not store.resolve('pytorch-training@1.0.0')['enabled']
-            assert app.project_record['name'] != 'pytorch-training'
+            assert not store.resolve('aaa-demo@1.0.0')['enabled']
+            assert app.project_record['name'] != 'aaa-demo'
             await pilot.click('#enable-template')
             await pilot.pause(0.25)
-            assert store.resolve('pytorch-training@1.0.0')['enabled']
+            assert store.resolve('aaa-demo@1.0.0')['enabled']
     asyncio.run(scenario())
 
 
@@ -263,7 +264,7 @@ def test_new_template_and_review_publish_from_ui():
 def test_import_local_template_from_ui(tmp_path):
     source = tmp_path / 'external'
     source.mkdir()
-    manifest = store.read_json(store.BUILTIN_ROOT / 'pytorch-training/template.json')
+    manifest = store.read_json(store.store_root() / 'aaa-demo/1.0.0/template.json')
     manifest.update(name='external-ui', kind='directory')
     store.save_json(source / 'template.json', manifest)
     (source / 'README.md').write_text('# {{package_name}}')
@@ -293,7 +294,7 @@ def test_no_examples_choice_survives_template_switch_and_generates_skeleton(tmp_
             app.query_one('#project-template', Select).value = 'ros2-python'
             await pilot.pause()
             assert choice.value == 'no'
-            app.query_one('#project-template', Select).value = 'pytorch-training'
+            app.query_one('#project-template', Select).value = 'aaa-demo'
             await pilot.pause()
             app.query_one('#param-package_name', Input).value = 'blank'
             app.query_one('#output', Input).value = str(tmp_path)
@@ -302,7 +303,7 @@ def test_no_examples_choice_survives_template_switch_and_generates_skeleton(tmp_
             await pilot.pause(0.25)
             await wait_until(pilot, lambda: app.last_result is not None and not app.busy)
             assert app.last_result == 'success'
-            assert (tmp_path / 'blank/training/__init__.py').exists()
-            assert not (tmp_path / 'blank/training/train.py').exists()
+            assert (tmp_path / 'blank/src/__init__.py').exists()
+            assert not (tmp_path / 'blank/src/demo.py').exists()
             assert json.loads((tmp_path / 'blank/.robot-cli.json').read_text())['include_examples'] is False
     asyncio.run(scenario())

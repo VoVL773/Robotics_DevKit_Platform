@@ -1,7 +1,7 @@
-name: CLI and P0 templates
+name: CLI and ROS templates
 on: [push, pull_request]
 jobs:
-  cli-and-cpu:
+  cli:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -9,10 +9,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -e ./templates -e './rdk[dev]' wheel
-      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pytest -q rdk/tests
-      - name: CPU train and evaluate
-        run: ROBOT_CLI_RUN_SMOKE=1 python -m pytest -q rdk/tests/test_smoke.py -k cpu
   ros-jazzy:
     runs-on: ubuntu-24.04
     container: ros:jazzy-ros-base
@@ -23,10 +20,10 @@ jobs:
         run: |
           apt-get update
           apt-get install -y python3-venv python3-pip python3-colcon-common-extensions \
-            ros-jazzy-ament-cmake-gtest ros-jazzy-ament-cmake-pytest ros-jazzy-demo-nodes-cpp
+            ros-jazzy-ament-cmake-gtest
           python3 -m venv --system-site-packages /tmp/rdk-venv
           /tmp/rdk-venv/bin/python -m pip install -e ./templates -e './rdk[dev]'
-      - name: Build, test and launch all ROS P0 templates
+      - name: Build, test and launch ROS templates
         shell: bash
         run: |
           source /opt/ros/jazzy/setup.bash

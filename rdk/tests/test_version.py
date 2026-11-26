@@ -11,16 +11,16 @@ from rdk_cli.version import cli_version
 runner = CliRunner()
 
 
-def test_installed_version_is_used_in_cli_project_and_export(monkeypatch, tmp_path):
+def test_installed_version_is_used_in_cli_project_and_export(monkeypatch, tmp_path, directory_template):
     def version(name):
         assert name == 'robot-cli'
         return '9.9.9'
     monkeypatch.setattr(metadata, 'version', version)
-    monkeypatch.setenv('ROBOT_CLI_TEMPLATE_HOME', str(tmp_path / 'templates'))
+    monkeypatch.setenv('ROBOT_CLI_TEMPLATE_HOME', str(tmp_path / 'store'))
     result = runner.invoke(app, ['--version'])
     assert result.exit_code == 0
     assert result.output.strip() == 'robot-cli 9.9.9'
-    result = runner.invoke(app, ['project', 'create', 'pytorch-training', '--name', 'demo',
+    result = runner.invoke(app, ['project', 'create', 'aaa-demo', '--name', 'demo',
                                   '--output', str(tmp_path)])
     assert result.exit_code == 0, result.output
     assert json.loads((tmp_path / 'demo/.robot-cli.json').read_text())['cli_version'] == '9.9.9'

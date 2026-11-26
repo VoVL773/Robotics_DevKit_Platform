@@ -3,7 +3,7 @@
 维护者：**VoVL773**。
 
 面向机器人与具身智能研发的工程工具平台。当前交付 **robot-cli v1.1 终端版**：
-Textual 全屏终端工作台、版本化模板管理，以及 ROS 2 C++、ROS 2 Python、ROS 2 Bringup、PyTorch Training 四个 P0 模板。
+Textual 全屏终端工作台、版本化模板管理，以及 ROS 2 C++、ROS 2 Python 两个模板（均为 1.1.0）。
 
 ```bash
 bash setup.sh
@@ -28,17 +28,17 @@ ros-cli
 
 ```bash
 robot-cli template list
-robot-cli template info ros2-cpp-package@1.0.0
+robot-cli template info ros2-cpp-package@1.1.0
 source /opt/ros/jazzy/setup.bash
-robot-cli project create ros2-cpp-package@1.0.0 \
+robot-cli project create ros2-cpp-package@1.1.0 \
   --name demo_cpp --node-name demo_node --maintainer 'Team' \
   --output ~/demo_ws/src --git --ci --smoke-test
 ```
 
-ROS 模板 1.1 支持 Ubuntu 22.04 + Humble、Ubuntu 24.04 + Jazzy；本机不匹配时提示选择已有容器或新建容器，填写名称和挂载目录。模板管理与 PyTorch 项目创建无需 ROS。
-PyTorch 示例在 CPU 上运行，无需下载数据。桌面图形界面及 P1 模板留待后续实现。
+ROS 模板 1.1 支持 Ubuntu 22.04 + Humble、Ubuntu 24.04 + Jazzy；本机不匹配时提示选择已有容器或新建容器，填写名称和挂载目录。模板管理无需 ROS。
+桌面图形界面及 P1 模板留待后续实现。
 
-- [快速上手](rdk/docs/quickstart.md)：向导、项目创建、构建与训练。
+- [快速上手](rdk/docs/quickstart.md)：向导、项目创建、构建与测试。
 - [模板管理](rdk/docs/template-management.md)：版本、参数、启停、评审与 Git/注册表导入。
 - [环境管理](rdk/docs/environments.md)：doctor、CPU 容器、Dev Container、依赖锁与可选 GPU。
 - [目录结构](rdk/docs/dir_intro.md)：源码、资源与测试。

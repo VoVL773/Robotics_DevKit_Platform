@@ -1,7 +1,5 @@
 """模板生命周期、校验、导入和独立生成的回归测试。"""
 import json
-import hashlib
-import shutil
 import subprocess
 
 import pytest
@@ -14,58 +12,19 @@ from rdk_cli.version import cli_version
 runner = CliRunner()
 
 
-def _template_content_hashes(root, *, normalize_legacy_readme=False):
-    """仅归一化已评审的发行版文案差异，其他文件仍逐字节比较。"""
-    hashes = {}
-    for path in root.rglob('*'):
-        if not path.is_file() or '__pycache__' in path.parts or path.suffix == '.pyc':
-            continue
-        relative = path.relative_to(root).as_posix()
-        if relative == 'template.json':
-            continue
-        content = path.read_bytes()
-        if relative == 'README.md' and normalize_legacy_readme:
-            # 1.0.0 文档面向 Jazzy，1.1.0 文档描述 Humble/Jazzy；不修改发布模板。
-            content = content.replace(
-                '在 Ubuntu 24.04 中安装 ROS 2 Jazzy 和 colcon，加载环境后，将此目录放在工作空间 src/ 下。'.encode(),
-                '根据所选发行版安装对应系统与 colcon（Humble：Ubuntu 22.04；Jazzy：Ubuntu 24.04），加载环境后，将此目录放在工作空间 src/ 下。'.encode(), 1,
-            ).replace(b'ROS 2 Jazzy', b'ROS 2 {{ros_distro}}', 1).replace(
-                b'/opt/ros/jazzy/setup.bash', b'/opt/ros/{{ros_distro}}/setup.bash', 1)
-        hashes[relative] = hashlib.sha256(content).hexdigest()
-    return hashes
-
-
-def _assert_template_pair(base, versioned):
-    left = _template_content_hashes(base, normalize_legacy_readme=True)
-    right = _template_content_hashes(versioned)
-    differences = sorted(name for name in left.keys() | right.keys() if left.get(name) != right.get(name))
-    assert not differences, f'模板内容漂移（含新增、删除文件）：{differences}'
-
-
-@pytest.mark.parametrize('base', ['ros2-cpp', 'ros2-python', 'ros2-bringup'])
-def test_versioned_template_matches_base(base):
-    _assert_template_pair(store.BUILTIN_ROOT / base, store.BUILTIN_ROOT / f'{base}-1.1')
-
-
-@pytest.mark.parametrize('relative, remove', [
-    ('CMakeLists.txt', False), ('README.md', False), ('new-file.txt', False), ('CMakeLists.txt', True),
-])
-def test_template_guard_reports_changed_paths(tmp_path, relative, remove):
-    base, versioned = tmp_path / 'base', tmp_path / 'versioned'
-    shutil.copytree(store.BUILTIN_ROOT / 'ros2-cpp', base)
-    shutil.copytree(store.BUILTIN_ROOT / 'ros2-cpp-1.1', versioned)
-    target = versioned / relative
-    if remove:
-        target.unlink()
-    else:
-        target.write_bytes((target.read_bytes() if target.exists() else b'') + b'x')
-    with pytest.raises(AssertionError) as caught:
-        _assert_template_pair(base, versioned)
-    assert relative in str(caught.value)
+def test_builtin_inventory_only_contains_latest_cpp_and_python():
+    records = [record for record in store.inventory() if record['builtin']]
+    assert {(record['name'], record['version']) for record in records} == {
+        ('ros2-cpp', '1.1.0'), ('ros2-python', '1.1.0'),
+    }
+    for reference in ('ros2-cpp@1.0.0', 'ros2-python@1.0.0', 'ros2-bringup',
+                      'pytorch-training', 'robot-task-lite'):
+        with pytest.raises(store.TemplateError):
+            store.resolve(reference)
 
 
 @pytest.fixture(autouse=True)
-def isolated_store(monkeypatch, tmp_path):
+def isolated_store(monkeypatch, tmp_path, directory_template):
     monkeypatch.setenv('ROBOT_CLI_TEMPLATE_HOME', str(tmp_path / 'store'))
 
 
@@ -73,11 +32,11 @@ def invoke(*args, **kwargs):
     return runner.invoke(app, list(args), **kwargs)
 
 
-def test_management_and_training_do_not_require_ros(monkeypatch, tmp_path):
+def test_management_and_directory_generation_do_not_require_ros(monkeypatch, tmp_path):
     monkeypatch.delenv('ROS_DISTRO', raising=False)
     monkeypatch.delenv('ROS_VERSION', raising=False)
     assert invoke('template', 'list').exit_code == 0
-    result = invoke('project', 'create', 'pytorch-training@1.0.0', '--name', 'training_demo', '--output', str(tmp_path))
+    result = invoke('project', 'create', 'aaa-demo@1.0.0', '--name', 'training_demo', '--output', str(tmp_path))
     assert result.exit_code == 0, result.output
     project = tmp_path / 'training_demo'
     lock = json.loads((project / '.robot-cli.json').read_text())
@@ -114,7 +73,7 @@ def test_template_lifecycle_and_version_selection(tmp_path):
 @pytest.mark.parametrize('name', ['Bad-Name', '../escape', 'class', 'for', 'demo_', '123demo'])
 def test_invalid_names_leave_no_output(name, tmp_path):
     output = tmp_path / 'output'
-    result = invoke('project', 'create', 'pytorch-training', '--name', name, '--output', str(output))
+    result = invoke('project', 'create', 'aaa-demo', '--name', name, '--output', str(output))
     assert result.exit_code == 1
     assert '错误' in result.output
     assert not output.exists()
@@ -124,7 +83,7 @@ def test_reject_existing_directory(tmp_path):
     destination = tmp_path / 'demo'
     destination.mkdir()
     (destination / 'keep').write_text('original')
-    result = invoke('project', 'create', 'pytorch-training', '--name', 'demo', '--output', str(tmp_path))
+    result = invoke('project', 'create', 'aaa-demo', '--name', 'demo', '--output', str(tmp_path))
     assert result.exit_code == 1
     assert '已经存在' in result.output
     assert (destination / 'keep').read_text() == 'original'
@@ -164,7 +123,7 @@ def test_custom_parameter_schema(tmp_path):
 def test_git_and_registry_import(tmp_path):
     source = tmp_path / 'source'
     source.mkdir()
-    manifest = store.read_json(store.BUILTIN_ROOT / 'pytorch-training/template.json')
+    manifest = store.read_json(store.store_root() / 'aaa-demo/1.0.0/template.json')
     manifest.update(name='team-training', version='1.2.0')
     store.save_json(source / 'template.json', manifest)
     (source / 'README.md').write_text('# {{package_name}}')
@@ -187,7 +146,7 @@ def test_git_and_registry_import(tmp_path):
 def test_import_rejects_symlinks_and_traversal(tmp_path):
     source = tmp_path / 'external'
     source.mkdir()
-    manifest = store.read_json(store.BUILTIN_ROOT / 'pytorch-training/template.json')
+    manifest = store.read_json(store.store_root() / 'aaa-demo/1.0.0/template.json')
     manifest['name'] = 'external'
     store.save_json(source / 'template.json', manifest)
     (source / 'escape').symlink_to('/etc/passwd')
@@ -197,21 +156,23 @@ def test_import_rejects_symlinks_and_traversal(tmp_path):
 
 
 def test_alias_and_version_info():
-    assert store.resolve('ros2-cpp-package@1.0.0')['name'] == 'ros2-cpp'
+    assert store.resolve('ros2-cpp-package@1.1.0')['name'] == 'ros2-cpp'
     assert invoke('--version').output.strip() == f'robot-cli {cli_version()}'
-    data = json.loads(invoke('template', 'info', 'ros2-cpp-template@1.0.0').output)
+    data = json.loads(invoke('template', 'info', 'ros2-cpp-template@1.1.0').output)
     for key in ('maintainer', 'dependencies', 'environment', 'changelog', 'parameters'):
         assert data[key]
 
 
 def test_wizard_creates_and_exits(tmp_path):
-    # 默认模板按名称排序，PyTorch 第一个；空输入使用参数默认值。
-    answers = f'1\n1\nBad-Name\ntrain_demo\n\n{tmp_path}\ny\nn\nn\nn\ny\n'
+    # 按实际列表定位测试目录模板；空输入使用参数默认值。
+    records = [item for item in store.inventory() if item['status'] == 'published' and item['enabled']]
+    choice = next(index for index, item in enumerate(records, 1) if item['name'] == 'aaa-demo')
+    answers = f'1\n{choice}\nBad-Name\ntrain_demo\n\n{tmp_path}\ny\nn\nn\nn\ny\n'
     result = runner.invoke(app, ["--wizard"], input=answers)
     assert result.exit_code == 0, result.output
     assert '参数错误' in result.output
     assert '退出 CLI' in result.output
-    assert (tmp_path / 'train_demo/training/train.py').exists()
+    assert (tmp_path / 'train_demo/src/demo.py').exists()
 
 
 def test_wizard_cancel_and_exit():
@@ -246,7 +207,7 @@ def test_wizard_custom_typed_defaults(tmp_path):
     {'type': 'string', 'pattern': '['}, {'type': 'boolean', 'default': 'false'},
 ])
 def test_invalid_schema_reports_template_error(spec):
-    manifest = store.read_json(store.BUILTIN_ROOT / 'pytorch-training/template.json')
+    manifest = store.read_json(store.store_root() / 'aaa-demo/1.0.0/template.json')
     manifest['parameters']['broken'] = spec
     with pytest.raises(store.TemplateError):
         store.validate_manifest(manifest)

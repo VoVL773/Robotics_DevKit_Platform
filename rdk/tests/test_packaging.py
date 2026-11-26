@@ -15,9 +15,8 @@ def test_installed_wheel_contains_all_templates(tmp_path):
         '.venv', 'build', 'dist', '__pycache__', '*.egg-info', '.pytest_cache'))
     wheels = tmp_path / 'wheels'
     template_source = tmp_path / 'template-source'
-    # 模拟发布：闭源仿真目录由维护者先移出，Git 忽略不代表打包忽略。
     shutil.copytree(project.parent / 'templates', template_source, ignore=shutil.ignore_patterns(
-        'build', 'dist', '__pycache__', '*.egg-info', 'robot-task-lite'))
+        'build', 'dist', '__pycache__', '*.egg-info'))
     for package in (source, template_source):
         result = subprocess.run([sys.executable, '-m', 'pip', 'wheel', str(package), '--no-deps',
                                  '--no-build-isolation', '--wheel-dir', str(wheels)],
@@ -25,9 +24,8 @@ def test_installed_wheel_contains_all_templates(tmp_path):
         assert result.returncode == 0, result.stdout + result.stderr
     template_wheel = next(wheels.glob('robot_cli_templates-*.whl'))
     with ZipFile(template_wheel) as archive:
-        assert 'rdk_templates/pytorch-training/.gitignore' in archive.namelist()
-        assert 'rdk_templates/ros2-python/.rdp/skeleton/setup.py' in archive.namelist()
-        assert 'rdk_templates/pytorch-training/.rdp/skeleton/configs/.gitkeep' in archive.namelist()
+        assert 'rdk_templates/ros2-python-1.1/.rdp/skeleton/setup.py' in archive.namelist()
+        assert 'rdk_templates/ros2-cpp-1.1/.rdp/ci.yml' in archive.namelist()
         assert not any('robot-task-lite' in name or name.lower().endswith('.stl')
                        or '__pycache__' in name or name.endswith('.pyc') for name in archive.namelist())
     result = subprocess.run([sys.executable, '-c',
@@ -73,7 +71,9 @@ assert Path(tui.__file__).is_relative_to(Path(sys.argv[1]))
 from rdk_cli import template_store as store
 assert Path(cli.__file__).is_relative_to(Path(sys.argv[1]))
 assert store.BUILTIN_ROOT.is_relative_to(Path(sys.argv[1]))
-assert len(store.inventory()) == 7
+assert {(record['name'], record['version']) for record in store.inventory()} == {
+    ('ros2-cpp', '1.1.0'), ('ros2-python', '1.1.0')}
+
 assert all(record['name'] != 'robot-task-lite' for record in store.inventory())
 for record in store.inventory():
     values = store.parameters(record, {'package_name': 'wheel_demo'})
@@ -84,16 +84,23 @@ for record in store.inventory():
     assert (destination / 'README.md').is_file()
     for path in destination.rglob('*.py'):
         ast.parse(path.read_text())
-for reference in ('pytorch-training',):
+for reference in ('ros2-cpp', 'ros2-python'):
     record = store.resolve(reference)
     render_skeleton(record, Path(sys.argv[2]) / ('blank_' + reference), {'package_name': 'blank'})
     assert (Path(sys.argv[2]) / ('blank_' + reference) / 'README.md').is_file()
-sys.argv = ['robot-cli', 'project', 'create', 'pytorch-training@1.0.0',
-            '--name', 'standalone', '--output', sys.argv[2]]
-cli.app()
+from rdk_cli.project_service import ProjectRequest, prepare_project, create_project
+import rdk_cli.project_service as service
+# 本测试验证安装后的生成链路，ROS 命令由最小标准包替身提供；真实构建由 smoke 覆盖。
+def ros_create(command, **kwargs):
+    root = Path(sys.argv[2]) / 'standalone'
+    root.mkdir(parents=True)
+    (root / 'package.xml').write_text('<package format="3"><name>standalone</name></package>')
+service.subprocess.run = ros_create
+plan = prepare_project(ProjectRequest('ros2-python@1.1.0', 'standalone', sys.argv[2]), check_host=False)
+create_project(plan)
 '''
     result = subprocess.run([sys.executable, '-I', '-c', script, str(target), str(tmp_path / 'generated')],
                             cwd=tmp_path, env={**os.environ, 'ROBOT_CLI_TEMPLATE_HOME': str(tmp_path / 'store')},
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert (tmp_path / 'generated/standalone/training/train.py').is_file()
+    assert (tmp_path / 'generated/standalone/standalone/hello_node.py').is_file()

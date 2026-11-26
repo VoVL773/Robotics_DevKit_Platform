@@ -12,7 +12,7 @@ from rdk_cli.project_service import ProjectRequest, create_project, prepare_proj
 
 
 @pytest.fixture(autouse=True)
-def isolated_store(monkeypatch, tmp_path):
+def isolated_store(monkeypatch, tmp_path, directory_template):
     monkeypatch.setenv('ROBOT_CLI_TEMPLATE_HOME', str(tmp_path / 'store'))
 
 
@@ -32,16 +32,16 @@ assert not {'typer', 'rich', 'textual', 'rdk_cli.main', 'rdk_cli.tui'} & sys.mod
 def test_rejected_preflight_has_no_filesystem_side_effects(tmp_path, name, parameters):
     output = tmp_path / 'not_created'
     with pytest.raises(store.TemplateError):
-        prepare_project(ProjectRequest('pytorch-training', name, str(output), parameters))
+        prepare_project(ProjectRequest('aaa-demo', name, str(output), parameters))
     assert not output.exists()
 
 
 def test_service_and_cli_generate_identical_files(tmp_path):
     direct = tmp_path / 'direct'
     via_cli = tmp_path / 'cli'
-    plan = prepare_project(ProjectRequest('pytorch-training@1.0.0', 'demo', str(direct), ci=True))
+    plan = prepare_project(ProjectRequest('aaa-demo@1.0.0', 'demo', str(direct), ci=True))
     assert not direct.exists()
-    assert plan.reference == 'pytorch-training@1.0.0'
+    assert plan.reference == 'aaa-demo@1.0.0'
     assert create_project(plan) == direct / 'demo'
     result = CliRunner().invoke(app, ['project', 'create', plan.reference, '--name', 'demo',
                                      '--output', str(via_cli), '--ci'])

@@ -87,8 +87,8 @@ def test_container_export_contains_control_assets_and_removes_stale_files(tmp_pa
     (destination / 'templates/old-private/secret.STL').touch()
     copy_cli(destination)
     assert not (destination / 'templates/old-private').exists()
-    assert (destination / 'templates/ros2-python/.rdp/skeleton/setup.py').is_file()
-    assert (destination / 'templates/pytorch-training/.rdp/ci.yml').is_file()
+    assert (destination / 'templates/ros2-python-1.1/.rdp/skeleton/setup.py').is_file()
+    assert (destination / 'templates/ros2-cpp-1.1/.rdp/ci.yml').is_file()
 
 
 def test_environment_verification_discovers_contributor_templates(author_template, monkeypatch, tmp_path):

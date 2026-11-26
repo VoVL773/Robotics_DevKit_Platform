@@ -12,16 +12,11 @@ from rdk_cli.project_service import ProjectRequest, create_project, prepare_proj
 
 
 @pytest.fixture(autouse=True)
-def isolated_store(monkeypatch, tmp_path):
+def isolated_store(monkeypatch, tmp_path, directory_template):
     monkeypatch.setenv('ROBOT_CLI_TEMPLATE_HOME', str(tmp_path / 'store'))
 
 
-@pytest.mark.parametrize('reference', [
-    'ros2-cpp@1.0.0', 'ros2-cpp@1.1.0',
-    'ros2-python@1.0.0', 'ros2-python@1.1.0',
-    'ros2-bringup@1.0.0', 'ros2-bringup@1.1.0',
-    'pytorch-training',
-])
+@pytest.mark.parametrize('reference', ['ros2-cpp@1.1.0', 'ros2-python@1.1.0'])
 def test_all_builtin_skeletons_have_no_dangling_examples(monkeypatch, tmp_path, reference):
     def ros_create(command, **kwargs):
         assert '--node-name' not in command
@@ -48,20 +43,20 @@ def test_all_builtin_skeletons_have_no_dangling_examples(monkeypatch, tmp_path, 
         assert not (root / 'test').exists()
 
 
-def test_cli_skeleton_smoke_and_ci_do_not_run_missing_training(tmp_path):
-    result = CliRunner().invoke(app, ['project', 'create', 'pytorch-training', '--name', 'blank',
+def test_cli_skeleton_smoke_and_ci_do_not_run_missing_examples(tmp_path):
+    result = CliRunner().invoke(app, ['project', 'create', 'aaa-demo', '--name', 'blank',
                                      '--output', str(tmp_path), '--no-examples', '--ci', '--smoke-test'])
     assert result.exit_code == 0, result.output
     root = tmp_path / 'blank'
-    assert (root / 'training/__init__.py').exists()
-    assert not (root / 'training/train.py').exists()
+    assert (root / 'src/__init__.py').exists()
+    assert not (root / 'src/demo.py').exists()
     workflow = (root / '.github/workflows/smoke.yml').read_text()
-    assert 'import training' in workflow
-    assert 'training.train' not in workflow and 'pytest -q' not in workflow
+    assert 'import src' in workflow
+    assert 'src.demo' not in workflow and 'pytest -q' not in workflow
     assert json.loads((root / '.robot-cli.json').read_text())['include_examples'] is False
 
 
 def test_default_still_generates_examples(tmp_path):
-    root = create_project(prepare_project(ProjectRequest('pytorch-training', 'demo', str(tmp_path))))
-    assert (root / 'training/train.py').exists()
+    root = create_project(prepare_project(ProjectRequest('aaa-demo', 'demo', str(tmp_path))))
+    assert (root / 'src/demo.py').exists()
     assert json.loads((root / '.robot-cli.json').read_text())['include_examples'] is True

@@ -43,7 +43,7 @@ rdk/
 │   ├── test_project_service.py   无界面依赖、预检无副作用、CLI/服务生成一致性
 │   ├── test_environments.py      环境矩阵、容器路由、已有挂载、锁与可选 GPU
 │   ├── test_packaging.py         wheel 安装后的资源定位与生成
-│   ├── test_smoke.py             真实 ROS 构建运行与 CPU 训练评测
+│   ├── test_smoke.py             真实 ROS 构建运行
 │   └── test_tui.py               控件交互、真实生成、取消与退出清理
 └── pyproject.toml                打包配置与命令入口
 ```
@@ -92,10 +92,10 @@ TUI 在启动任务前使用同一个服务预检；实际生成和导入通过 
 ROS 项目先由 `ros2 pkg create` 创建标准骨架，再叠加模板内容；PyTorch 与通用目录模板直接复制渲染。
 生成后写入 `.robot-cli.json` 记录确切版本和参数。生成项目不导入 `rdk_cli`，可脱离本仓库构建和运行。
 
-仓库根目录 `.github/workflows/templates.yml` 包含 CLI/wheel、CPU PyTorch 和 ROS Jazzy 自动验证。
+仓库根目录 `.github/workflows/templates.yml` 包含 CLI/wheel 和 ROS Jazzy 自动验证。
 团队模板存储在用户数据目录，独立于源码仓库；使用方式见 `template-management.md`。
 
 环境管理独立在 `environments/`，由命令和 TUI 调用；具体流程见 [环境管理](environments.md)。
 参数/路径预检可以通过 `prepare_project(..., check_host=False)` 返回计划，供适配层决定本机或容器路线；
 实际在本机执行前仍必须通过环境检查。容器内部固定 `--host-only`，防止递归路由。
-模板 `1.0.0` 继续保留，`1.1.0` 的文档和 CI 根据 `ros_distro` 生成。
+内置模板仅保留 `ros2-cpp@1.1.0` 和 `ros2-python@1.1.0`；文档和 CI 根据 `ros_distro` 生成。

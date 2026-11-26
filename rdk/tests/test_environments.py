@@ -61,15 +61,15 @@ def test_old_gpu_driver_is_not_fixed_by_docker(monkeypatch):
     assert next(c for c in report.checks if c.name == 'NVIDIA 驱动').status == 'fail'
 
 
-def test_template_versions_and_compatibility_are_preserved():
-    old = store.resolve('ros2-cpp@1.0.0')
-    new = store.resolve('ros2-cpp@1.1.0')
-    assert old['ros_distro'] == ['jazzy']
-    assert new['ros_distro'] == ['humble', 'jazzy']
-    assert not profile_compatible(old, get_profile('ros2-humble-dev'))[0]
-    assert profile_compatible(new, get_profile('ros2-humble-dev'))[0]
+@pytest.mark.parametrize('name', ['ros2-cpp', 'ros2-python'])
+def test_latest_template_supports_both_ros_profiles(name):
+    record = store.resolve(name + '@1.1.0')
+    assert record['ros_distro'] == ['humble', 'jazzy']
+    for distro in ('humble', 'jazzy'):
+        assert profile_compatible(record, get_profile(f'ros2-{distro}-dev'))[0]
+        assert store.parameters(record, {'package_name': 'demo', 'ros_distro': distro})['ros_distro'] == distro
     with pytest.raises(store.TemplateError):
-        store.parameters(old, {'package_name': 'demo', 'ros_distro': 'humble'})
+        store.resolve(name + '@1.0.0')
 
 
 def test_humble_validation_on_ubuntu22(monkeypatch):

@@ -6,10 +6,12 @@ CLI、问答向导、全屏工作台使用同一份定义。
 
 ## 目录约定
 
-以 `ros2-python/` 为例：
+当前内置模板仅保留 `ros2-cpp@1.1.0` 和 `ros2-python@1.1.0`，均支持 Humble/Jazzy。
+
+以 `ros2-python-1.1/` 为例：
 
 ```text
-ros2-python/
+ros2-python-1.1/
 ├── template.json             名称、版本、描述、别名、参数、兼容性、生成规则
 ├── README.md                 生成项目的说明
 ├── setup.py                  示例模式的项目文件
