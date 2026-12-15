@@ -226,6 +226,7 @@ def test_first_configuration_uses_shared_immutable_baseline(monkeypatch, tmp_pat
     assert lock['base_digest'] == baseline['base_digest']
     assert '@sha256:' in lock['base_digest']
     assert (generated / 'apt.lock').read_text() == baseline['apt']
+    assert f'ros-{profile.ros}-xacro=' in baseline['apt']
     assert baseline['base_digest'] in (generated / 'Dockerfile').read_text()
     assert context.verify_context(generated, profile, False) == lock
     devconfig = generated / '.devcontainer/devcontainer.json'

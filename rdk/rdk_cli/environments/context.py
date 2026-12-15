@@ -212,7 +212,7 @@ def configure(profile: Profile, context: Path, update=False, with_torch=False):
             packages = ['build-essential', 'cmake', 'git', 'python3-venv', 'python3-pip', 'python3-yaml',
                         'python3-colcon-common-extensions', f'ros-{profile.ros}-ros-base',
                         f'ros-{profile.ros}-demo-nodes-cpp', f'ros-{profile.ros}-ament-cmake-gtest',
-                        f'ros-{profile.ros}-ament-cmake-pytest']
+                        f'ros-{profile.ros}-ament-cmake-pytest', f'ros-{profile.ros}-xacro']
             result = run(['docker', 'run', '--rm', '--platform', 'linux/amd64', '--user', '0',
                           '--mount', f'type=bind,src={stage},dst=/input,readonly',
                           '--entrypoint', 'bash', base, '-c', BOOTSTRAP + ' '.join(packages)],

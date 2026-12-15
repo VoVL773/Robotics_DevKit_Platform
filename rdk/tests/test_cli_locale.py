@@ -70,17 +70,22 @@ def test_no_argument_group_shows_chinese_help(group):
 
 
 def test_invalid_number_keeps_original_error():
-    example = ChineseTyper()
-    @example.callback()
-    def callback():
-        pass
-    @example.command()
-    def count(number: int = typer.Option(..., '--number')):
-        pass
-    result = runner.invoke(example, ['count', '--number', 'abc'])
+    def make_app(factory):
+        example = factory(rich_markup_mode=None)
+        @example.callback()
+        def callback():
+            pass
+        @example.command()
+        def count(number: int = typer.Option(..., '--number')):
+            pass
+        return example
+
+    args = ['count', '--number', 'abc']
+    expected = runner.invoke(make_app(typer.Typer), args, prog_name='test-cli')
+    result = runner.invoke(make_app(ChineseTyper), args, prog_name='test-cli')
     assert result.exit_code == 2
     assert '--number' in result.output
-    assert "'abc' is not a valid" in result.output
+    assert result.output == expected.output
 
 
 def test_unknown_command_name_is_not_translated():

@@ -1,5 +1,11 @@
 # 开发环境版本记录
 
+## 基线维护 — 2026-12-15
+
+- 刷新 Humble/Jazzy CPU 基线的 APT 事务锁，替换已从软件源撤下的版本，保留原基础镜像 digest。
+- 增加 xacro，支持八界模型的无图形界面测试；后续显式更新锁时也会解析此依赖。
+- 已有生成环境继续验证原锁；需要更新时显式执行 `robot-cli env configure <profile> --update-lock` 并审查差异。
+
 ## 1.0.0 — 2026-11-05
 
 - ROS 2 Humble / Ubuntu 22.04 / Python 3.10 与 Jazzy / Ubuntu 24.04 / Python 3.12。

@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 dependencies = ["typer", "rich>=13", "textual>=1.0,<2", "packaging>=24", "robot-cli-templates>=1.1.0,<2"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "setuptools>=68", "wheel"]
 
 [project.scripts]
 robot-cli = "rdk_cli.main:app"
