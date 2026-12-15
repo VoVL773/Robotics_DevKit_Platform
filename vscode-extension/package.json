@@ -1,0 +1,86 @@
+{
+  "name": "robotics-devkit",
+  "displayName": "Robotics DevKit · ROS 2",
+  "description": "原生 ROS 2 工程模板、节点注册预览、构建运行与节点/话题监看。",
+  "version": "0.1.5",
+  "publisher": "vovl773",
+  "license": "Apache-2.0",
+  "engines": {"vscode": "^1.85.0"},
+  "categories": ["Other", "Programming Languages"],
+  "keywords": ["ROS2", "robotics", "colcon", "rclpy", "rclcpp"],
+  "extensionKind": ["workspace"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onView:roboticsDevkit.templates", "onUri"],
+  "capabilities": {"untrustedWorkspaces": {"supported": false, "description": "构建、创建和 ROS 查询会加载工作空间环境，请先信任该工作空间。"}},
+  "scripts": {
+    "compile": "tsc -p .",
+    "bundle": "python3 scripts/bundle_backend.py",
+    "vscode:prepublish": "npm run compile && npm run bundle",
+    "package": "node -e \"require('fs').mkdirSync('artifacts', {recursive:true})\" && vsce package --no-dependencies --allow-missing-repository --out artifacts/robotics-devkit-0.1.5.vsix",
+    "test:host": "node test/run.cjs"
+  },
+  "contributes": {
+    "commands": [
+      {"command": "roboticsDevkit.open", "title": "打开开发总览", "category": "Robotics DevKit", "icon": "$(dashboard)"},
+      {"command": "roboticsDevkit.refresh", "title": "刷新模板与软件包", "category": "Robotics DevKit", "icon": "$(refresh)"},
+      {"command": "roboticsDevkit.createHere", "title": "在此目录创建 ROS 2 软件包", "category": "Robotics DevKit", "icon": "$(new-folder)"},
+      {"command": "roboticsDevkit.create", "title": "从模板创建软件包", "category": "Robotics DevKit", "icon": "$(new-folder)"},
+      {"command": "roboticsDevkit.registerNode", "title": "注册为 ROS 2 节点（检测入口与依赖）", "category": "Robotics DevKit", "icon": "$(checklist)"},
+      {"command": "roboticsDevkit.addNode", "title": "添加 ROS 2 节点（新建或注册已有文件）", "category": "Robotics DevKit", "icon": "$(add)"},
+      {"command": "roboticsDevkit.build", "title": "构建软件包", "category": "Robotics DevKit", "icon": "$(tools)"},
+      {"command": "roboticsDevkit.run", "title": "运行节点", "category": "Robotics DevKit", "icon": "$(play)"},
+      {"command": "roboticsDevkit.launch", "title": "运行 Launch 文件", "category": "Robotics DevKit", "icon": "$(rocket)"},
+      {"command": "roboticsDevkit.rosRefresh", "title": "刷新 ROS 节点与话题", "category": "Robotics DevKit", "icon": "$(refresh)"},
+      {"command": "roboticsDevkit.detail", "title": "查看 ROS 详情", "category": "Robotics DevKit"},
+      {"command": "roboticsDevkit.environment", "title": "选择 ROS 发行版与 Domain ID", "category": "Robotics DevKit", "icon": "$(settings-gear)"}
+    ],
+    "viewsContainers": {"activitybar": [{"id": "roboticsDevkit", "title": "Robotics DevKit", "icon": "media/activity.svg"}]},
+    "views": {"roboticsDevkit": [
+      {"id": "roboticsDevkit.templates", "name": "工程模板"},
+      {"id": "roboticsDevkit.packages", "name": "工作空间软件包"},
+      {"id": "roboticsDevkit.ros", "name": "ROS 节点与话题"}
+    ]},
+    "viewsWelcome": [
+      {"view": "roboticsDevkit.packages", "contents": "打开 ROS 2 工作空间根目录，在这里创建和构建软件包。\n[打开开发总览](command:roboticsDevkit.open)"},
+      {"view": "roboticsDevkit.ros", "contents": "使用当前发行版与工作空间覆盖环境进行发现。\n[刷新节点与话题](command:roboticsDevkit.rosRefresh)"}
+    ],
+    "menus": {
+      "view/title": [
+        {"command": "roboticsDevkit.open", "when": "view == roboticsDevkit.templates", "group": "navigation@1"},
+        {"command": "roboticsDevkit.create", "when": "view == roboticsDevkit.templates", "group": "navigation@2"},
+        {"command": "roboticsDevkit.refresh", "when": "view == roboticsDevkit.packages", "group": "navigation@1"},
+        {"command": "roboticsDevkit.build", "when": "view == roboticsDevkit.packages", "group": "navigation@2"},
+        {"command": "roboticsDevkit.rosRefresh", "when": "view == roboticsDevkit.ros", "group": "navigation@1"},
+        {"command": "roboticsDevkit.environment", "when": "view == roboticsDevkit.ros", "group": "navigation@2"}
+      ],
+      "view/item/context": [
+        {"command": "roboticsDevkit.registerNode", "when": "viewItem == rdkPackage", "group": "rdk@0"},
+        {"command": "roboticsDevkit.addNode", "when": "viewItem == rdkPackage", "group": "inline@1"},
+        {"command": "roboticsDevkit.build", "when": "viewItem == rdkPackage", "group": "inline@2"},
+        {"command": "roboticsDevkit.run", "when": "viewItem == rdkPackage", "group": "rdk@1"},
+        {"command": "roboticsDevkit.launch", "when": "viewItem == rdkPackage", "group": "rdk@2"}
+      ],
+      "explorer/context": [
+        {"command": "roboticsDevkit.registerNode", "when": "resourceScheme == file && (resourceExtname == .py || resourceExtname == .cpp || resourceExtname == .cc || resourceExtname == .cxx || explorerResourceIsFolder)", "group": "rdk@2"},
+        {"command": "roboticsDevkit.createHere", "when": "resourceScheme == file && explorerResourceIsFolder", "group": "rdk@0"},
+        {"command": "roboticsDevkit.addNode", "when": "resourceScheme == file && explorerResourceIsFolder", "group": "rdk@1"},
+        {"command": "roboticsDevkit.launch", "when": "resourceScheme == file && resourceFilename =~ /.*\\.launch\\.(py|xml|yaml|yml)$/", "group": "rdk@2"}
+      ]
+    },
+    "configuration": {
+      "title": "Robotics DevKit",
+      "properties": {
+        "roboticsDevkit.pythonPath": {"type": "string", "default": "python3", "description": "扩展宿主上的 Python 3.10+ 可执行文件。Ubuntu 推荐 /usr/bin/python3。", "scope": "machine-overridable"},
+        "roboticsDevkit.rosDistro": {"type": "string", "enum": ["jazzy", "humble"], "default": "jazzy", "description": "加载 /opt/ros 下的发行版环境。"},
+        "roboticsDevkit.domainId": {"type": "integer", "minimum": 0, "maximum": 232, "default": 0, "description": "ROS 发现与运行使用的 Domain ID。"}
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "1.85.0",
+    "@vscode/test-electron": "^2.5.0",
+    "@vscode/vsce": "^3.6.0",
+    "typescript": "^5.7.0"
+  }
+}

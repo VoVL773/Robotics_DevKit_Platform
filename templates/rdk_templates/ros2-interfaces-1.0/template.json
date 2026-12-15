@@ -1,0 +1,220 @@
+{
+  "name": "ros2-interfaces",
+  "version": "1.0.0",
+  "description": "ROS 2 接口包：定义 msg、srv、action，供 Python/C++ 节点共用",
+  "kind": "ros2_cpp",
+  "priority": "P0",
+  "status": "published",
+  "maintainer": "VoVL773",
+  "environment": [
+    "Ubuntu 22.04 + ROS 2 Humble + Python 3.10",
+    "Ubuntu 24.04 + ROS 2 Jazzy + Python 3.12"
+  ],
+  "dependencies": [
+    "ament_cmake",
+    "rosidl_default_generators",
+    "rosidl_default_runtime",
+    "std_msgs",
+    "action_msgs"
+  ],
+  "ros_distro": [
+    "humble",
+    "jazzy"
+  ],
+  "changelog": [
+    "1.0.0: 按类型和名称生成接口与构建配置，字段由开发者填写，支持 Humble/Jazzy 与 CI"
+  ],
+  "parameters": {
+    "package_name": {
+      "type": "string",
+      "required": true,
+      "pattern": "[a-z](?:[a-z0-9_]*[a-z0-9])?",
+      "label": "项目名称"
+    },
+    "maintainer": {
+      "type": "string",
+      "default": "Robotics DevKit contributors",
+      "required": true,
+      "pattern": "[\\w .@+\\-]+",
+      "label": "维护者"
+    },
+    "maintainer_email": {
+      "type": "string",
+      "default": "maintainer@example.com",
+      "pattern": "[\\w.+\\-]+@[\\w.\\-]+\\.[A-Za-z]{2,}",
+      "label": "维护者邮箱"
+    },
+    "license": {
+      "type": "string",
+      "default": "Apache-2.0",
+      "pattern": "[A-Za-z0-9][A-Za-z0-9. +\\-]*",
+      "label": "许可证"
+    },
+    "ros_distro": {
+      "type": "string",
+      "default": "jazzy",
+      "enum": [
+        "humble",
+        "jazzy"
+      ],
+      "label": "ROS 发行版"
+    },
+    "interface_types": {
+      "type": "string",
+      "default": "msg",
+      "enum": [
+        "msg",
+        "srv",
+        "action",
+        "msg_srv",
+        "msg_action",
+        "srv_action",
+        "msg_srv_action"
+      ],
+      "label": "接口类型（1=msg，2=srv，3=action；组合如 12、123）",
+      "description": "输入 1、2、3、12、13、23、123，或 msg、msg_srv 等类型名称。",
+      "aliases": {
+        "1": "msg",
+        "2": "srv",
+        "3": "action",
+        "12": "msg_srv",
+        "13": "msg_action",
+        "23": "srv_action",
+        "123": "msg_srv_action"
+      }
+    },
+    "msg_name": {
+      "type": "string",
+      "default": "RobotStatus",
+      "pattern": "[A-Z][A-Za-z0-9]*",
+      "label": "消息名称（msg）",
+      "description": "接口文件名，不含扩展名；以大写字母开头，只含英文字母和数字。自动生成文件并登记 CMake。",
+      "when": {
+        "parameter": "interface_types",
+        "values": [
+          "msg",
+          "msg_srv",
+          "msg_action",
+          "msg_srv_action"
+        ]
+      }
+    },
+    "srv_name": {
+      "type": "string",
+      "default": "SetMode",
+      "pattern": "[A-Z][A-Za-z0-9]*",
+      "label": "服务名称（srv）",
+      "description": "接口文件名，不含扩展名；以大写字母开头，只含英文字母和数字。自动生成文件并登记 CMake。",
+      "when": {
+        "parameter": "interface_types",
+        "values": [
+          "srv",
+          "msg_srv",
+          "srv_action",
+          "msg_srv_action"
+        ]
+      }
+    },
+    "action_name": {
+      "type": "string",
+      "default": "MoveDistance",
+      "pattern": "[A-Z][A-Za-z0-9]*",
+      "label": "动作名称（action）",
+      "description": "接口文件名，不含扩展名；以大写字母开头，只含英文字母和数字。自动生成文件并登记 CMake。",
+      "when": {
+        "parameter": "interface_types",
+        "values": [
+          "action",
+          "msg_action",
+          "srv_action",
+          "msg_srv_action"
+        ]
+      }
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      {
+        "os": "ubuntu",
+        "version": "22.04",
+        "ros": "humble",
+        "python": ">=3.10,<3.11"
+      },
+      {
+        "os": "ubuntu",
+        "version": "24.04",
+        "ros": "jazzy",
+        "python": ">=3.12,<3.13"
+      }
+    ],
+    "cuda": {
+      "required": false,
+      "versions": [],
+      "note": "ROS 节点本身不依赖 CUDA；GPU 感知/仿真插件需独立兼容验证"
+    },
+    "frameworks": {
+      "rclcpp": "humble/jazzy",
+      "rclpy": "humble/jazzy"
+    },
+    "simulators": []
+  },
+  "generation": {
+    "skeleton": ".rdp/skeleton",
+    "ci": ".rdp/ci.yml",
+    "skeleton_ci": ".rdp/skeleton-ci.yml",
+    "smoke_engine": "ros2",
+    "ros": {
+      "build_type": "ament_cmake",
+      "node_dependency": null,
+      "runtime_dependencies": [],
+      "example_dependencies": []
+    },
+    "next_steps": [
+      "cd {{workspace_shell}}",
+      "source /opt/ros/{{ros_distro}}/setup.bash",
+      "colcon build --symlink-install --packages-select {{package_name}}",
+      "source install/setup.bash",
+      "ros2 interface package {{package_name}}"
+    ],
+    "skeleton_next_steps": [
+      "cd {{workspace_shell}}",
+      "source /opt/ros/{{ros_distro}}/setup.bash",
+      "colcon build --symlink-install --packages-select {{package_name}}",
+      "source install/setup.bash",
+      "填写已生成的接口文件中的字段，然后重新构建；CMakeLists.txt 和 package.xml 已配置。"
+    ],
+    "file_conditions": {
+      "msg/{{msg_name}}.msg": {
+        "parameter": "interface_types",
+        "values": [
+          "msg",
+          "msg_srv",
+          "msg_action",
+          "msg_srv_action"
+        ]
+      },
+      "srv/{{srv_name}}.srv": {
+        "parameter": "interface_types",
+        "values": [
+          "srv",
+          "msg_srv",
+          "srv_action",
+          "msg_srv_action"
+        ]
+      },
+      "action/{{action_name}}.action": {
+        "parameter": "interface_types",
+        "values": [
+          "action",
+          "msg_action",
+          "srv_action",
+          "msg_srv_action"
+        ]
+      }
+    },
+    "examples": false
+  },
+  "aliases": [
+    "ros2-interfaces-package"
+  ]
+}

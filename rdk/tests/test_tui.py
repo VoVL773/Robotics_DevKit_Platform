@@ -28,15 +28,15 @@ async def wait_until(pilot, predicate):
     raise AssertionError('等待界面任务超时')
 
 
-def test_default_entry_starts_tui(monkeypatch):
+def test_default_entry_starts_creation_wizard(monkeypatch):
     # CliRunner 会替换 stdout，因此分别直接验证回调所用的终端检测。
     calls = []
-    monkeypatch.setattr(DevKitApp, 'run', lambda self: calls.append('started') or '工作台已退出')
+    monkeypatch.setattr('rdk_cli.wizard.interactive_wizard', lambda **kwargs: calls.append(kwargs))
     with CliRunner().isolation():
         monkeypatch.setattr(sys.stdin, 'isatty', lambda: True)
         monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
         cli(args=[], standalone_mode=False)
-    assert calls == ['started']
+    assert calls == [{'creation_only': True}]
 
 
 def test_noninteractive_default_has_clear_error():
@@ -61,7 +61,8 @@ def test_tui_loads_templates_switches_forms_and_keeps_input_on_refresh():
             assert app.query_one('#project-version', Select).value == '1.1.0'
             app.query_one('#project-template', Select).value = 'ros2-python'
             await pilot.pause()
-            assert app.query_one('#param-node_name', Input).value == 'hello_node'
+            assert not app.query('#param-node_name')
+            assert not app.query_one('#project-examples').display
             assert app.query_one('#param-ros_distro', Select).value == 'jazzy'
             assert app.query_one('#param-package_name', Input).value == ''
             app.query_one('#param-package_name', Input).value = 'keep_current_version'
@@ -306,4 +307,24 @@ def test_no_examples_choice_survives_template_switch_and_generates_skeleton(tmp_
             assert (tmp_path / 'blank/src/__init__.py').exists()
             assert not (tmp_path / 'blank/src/demo.py').exists()
             assert json.loads((tmp_path / 'blank/.robot-cli.json').read_text())['include_examples'] is False
+    asyncio.run(scenario())
+
+
+def test_interface_form_conditional_fields_and_no_example_toggle():
+    async def scenario():
+        app = DevKitApp()
+        async with app.run_test(size=(150, 50)) as pilot:
+            await pilot.pause()
+            app.project_record = store.resolve('ros2-interfaces', usable=True)
+            await app.build_parameters()
+            await pilot.pause()
+            assert not app.query_one('#project-examples').display
+            assert app.query_one('#param-msg_name').display
+            assert not app.query_one('#param-srv_name').display
+            assert not app.query_one('#param-action_name').display
+            app.query_one('#param-interface_types', Select).value = 'msg_srv'
+            await pilot.pause()
+            assert app.query_one('#param-msg_name').display
+            assert app.query_one('#param-srv_name').display
+            assert not app.query_one('#param-action_name').display
     asyncio.run(scenario())

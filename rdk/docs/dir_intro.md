@@ -28,6 +28,7 @@ rdk/
 │   ├── wizard.py                 兼容旧终端的逐步问答，复用命令适配器
 │   ├── tui.py                    工作台交互控制、表单与任务状态
 │   ├── tui_layout.py             Textual 控件树、样式与布局
+│   ├── inspection.py             只读 ROS 节点/带类型话题查询及 Docker ps/inspect
 │   ├── process_runner.py         异步日志流、取消、整个进程组清理
 │   ├── terminal.py               Rich 表格、边框与问答高亮
 │   ├── project_service.py        项目请求、预检计划、生成编排、冒烟测试

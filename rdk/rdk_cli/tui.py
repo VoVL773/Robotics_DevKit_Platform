@@ -7,7 +7,7 @@ import shlex
 import sys
 
 from rich.text import Text
-from textual import on
+from textual import on, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
@@ -26,6 +26,7 @@ from rdk_cli import environment
 from rdk_cli import template_store as store
 from rdk_cli import terminal as ui
 from rdk_cli import theme as palette
+from rdk_cli import inspection
 
 
 
@@ -42,6 +43,7 @@ class DevKitApp(App[str]):
         Binding('ctrl+l', 'show_logs', '构建日志'),
         Binding('ctrl+q', 'quit', '退出'),
         Binding('ctrl+c', 'quit', '退出', show=False),
+        Binding('escape', 'back_to_ros_list', '返回列表', show=False),
     ]
     CSS = WORKBENCH_CSS
 
@@ -61,6 +63,12 @@ class DevKitApp(App[str]):
         self.last_project = None
         self.last_result = None
         self.container_candidates = []
+        self.ros_loaded = False
+        self.containers_loaded = False
+        self.ros_revision = 0
+        self.containers_revision = 0
+        self.ros_data = None
+        self.ros_detail_open = False
 
     def compose(self) -> ComposeResult:
         yield from compose_workbench()
@@ -74,6 +82,9 @@ class DevKitApp(App[str]):
         self.theme = palette.active_name()
         table = self.query_one('#template-table', DataTable)
         table.add_columns('模板', '版本', '发布状态', '启用状态')
+        self.render_ros_entities()
+        self.query_one('#containers-table', DataTable).add_columns('名称', '镜像', '状态', '端口')
+        self.query_one('#ros-context', Static).update(inspection.context_text(inspection.local_context()))
         await self.refresh_templates()
         self.refresh_environment()
 
@@ -164,9 +175,10 @@ class DevKitApp(App[str]):
             value = str(default) if spec['type'] == 'string' else (json.dumps(default) if default != '' else '')
             if old_reference == new_reference:
                 value = previous.get(key, value)
-            widgets.append(Label(label))
+            widgets.append(Label(label, id=f'label-{key}'))
             if 'enum' in spec:
-                options = [(str(item), str(item) if spec['type'] == 'string' else json.dumps(item))
+                options = [(next((alias + ' = ' + str(item) for alias, target in spec.get('aliases', {}).items()
+                                  if target == item), str(item)), str(item) if spec['type'] == 'string' else json.dumps(item))
                            for item in spec['enum']]
                 widgets.append(Select(options, value=value if value in [item[1] for item in options] else Select.BLANK,
                                       id=f'param-{key}', prompt='请选择'))
@@ -174,7 +186,10 @@ class DevKitApp(App[str]):
                 widgets.append(Input(value, id=f'param-{key}', placeholder=spec.get('description', '')))
             self.parameter_keys.append(key)
         await container.mount(*widgets)
+        self.update_parameter_visibility()
         generation = record.get('generation', {})
+        for identifier in ('project-examples', 'project-examples-label'):
+            self.query_one(f'#{identifier}').display = generation.get('examples') is not False
         for field in ('ci', 'smoke'):
             widget = self.query_one(f'#{field}', Checkbox)
             supported = bool(generation.get('ci') or generation.get('skeleton_ci')) if field == 'ci' else bool(generation.get('smoke_engine') or generation.get('smoke_commands') or generation.get('skeleton_smoke_commands'))
@@ -186,6 +201,20 @@ class DevKitApp(App[str]):
         container_toggle.value = False
         self.query_one('#create-project', Button).disabled = self.busy
         self.query_one('#project-error', Static).update('')
+
+    def update_parameter_visibility(self):
+        if not self.project_record:
+            return
+        values = {key: self.query_one(f'#param-{key}').value for key in self.parameter_keys}
+        for key in self.parameter_keys:
+            active = store.parameter_active(self.project_record['parameters'][key], values)
+            self.query_one(f'#param-{key}').display = active
+            self.query_one(f'#label-{key}').display = active
+
+    @on(Select.Changed)
+    def parameter_selection_changed(self, event):
+        if event.select.id and event.select.id.startswith('param-'):
+            self.update_parameter_visibility()
 
     @on(DataTable.RowHighlighted, '#template-table')
     def highlight_template(self, event):
@@ -234,6 +263,156 @@ class DevKitApp(App[str]):
                               'ROS 环境未就绪：Humble 需 Ubuntu 22.04，Jazzy 需 Ubuntu 24.04；可在项目配置中读取/创建容器'))
         lines.append('创建后构建测试仍需安装模板声明的依赖，以上检查不替代实际运行验证。')
         self.query_one('#environment-report', Static).update('\n'.join(lines))
+        self.query_one('#ros-context', Static).update(inspection.context_text(inspection.local_context()))
+
+    @on(TabbedContent.TabActivated, '#tabs')
+    def inspection_tab_opened(self, event):
+        if event.pane.id == 'ros-tab' and not self.ros_loaded:
+            self.refresh_ros()
+        elif event.pane.id == 'containers-tab' and not self.containers_loaded:
+            self.refresh_container_view()
+
+    @on(Collapsible.Toggled, '#environment-settings')
+    def toggle_environment_panel(self, event):
+        collapsed = event.collapsible.collapsed
+        self.update_ros_visibility()
+        self.query_one('#toggle-environment', Button).label = '环境 / 主题' if collapsed else '返回 ROS 列表'
+
+    def update_ros_visibility(self):
+        detail = self.ros_detail_open
+        environment_closed = self.query_one('#environment-settings', Collapsible).collapsed
+        for identifier in ('ros-kind', 'ros-filter', 'refresh-ros', 'toggle-environment', 'ros-context'):
+            self.query_one(f'#{identifier}').display = not detail
+        for identifier in ('ros-entities', 'ros-status'):
+            self.query_one(f'#{identifier}').display = not detail and environment_closed
+        for identifier in ('ros-back', 'ros-detail-title', 'ros-detail'):
+            self.query_one(f'#{identifier}').display = detail
+
+    def show_ros_detail(self, visible):
+        self.ros_detail_open = visible
+        self.update_ros_visibility()
+        if self.query_one('#tabs', TabbedContent).active == 'ros-tab':
+            self.query_one('#ros-detail' if visible else '#ros-entities').focus()
+
+    def action_back_to_ros_list(self):
+        if self.ros_detail_open and self.query_one('#tabs', TabbedContent).active == 'ros-tab':
+            self.ros_revision += 1
+            self.workers.cancel_group(self, 'ros-detail')
+            self.query_one('#ros-detail', RichLog).clear()
+            self.show_ros_detail(False)
+
+    @work(exclusive=True, group='ros-list')
+    async def refresh_ros(self):
+        self.ros_loaded = True
+        self.show_ros_detail(False)
+        self.ros_revision += 1
+        self.workers.cancel_group(self, 'ros-detail')
+        self.query_one('#ros-detail', RichLog).clear()
+        status = self.query_one('#ros-status', Static)
+        status.update('正在发现节点与话题…')
+        self.query_one('#ros-context', Static).update(inspection.context_text(inspection.local_context()))
+        self.ros_data = None
+        self.render_ros_entities()
+        try:
+            snapshot = await asyncio.to_thread(inspection.ros_snapshot)
+        except inspection.InspectionError as error:
+            status.update(str(error))
+            return
+        self.ros_data = snapshot
+        self.render_ros_entities()
+
+    @on(Select.Changed, '#ros-kind')
+    @on(Input.Changed, '#ros-filter')
+    def change_ros_view(self, event):
+        self.show_ros_detail(False)
+        self.ros_revision += 1
+        self.workers.cancel_group(self, 'ros-detail')
+        self.query_one('#ros-detail', RichLog).clear()
+        self.render_ros_entities()
+
+    def render_ros_entities(self):
+        table = self.query_one('#ros-entities', DataTable)
+        table.clear(columns=True)
+        kind = self.query_one('#ros-kind', Select).value
+        table.add_columns(*(('话题名称', '消息类型') if kind == 'topic' else ('节点名称', '命名空间')))
+        if self.ros_data is None:
+            return
+        snapshot = self.ros_data
+        query = self.query_one('#ros-filter', Input).value.strip().casefold()
+        rows = snapshot.topics if kind == 'topic' else [
+            (name, name.rpartition('/')[0] or '/') for name in snapshot.nodes]
+        visible = [row for row in rows if not query or any(query in cell.casefold() for cell in row)]
+        for index, row in enumerate(visible):
+            table.add_row(*(Text(cell) for cell in row), key=str(index))
+        label = '话题' if kind == 'topic' else '节点'
+        message = (f'{snapshot.timestamp} · {len(snapshot.nodes)} 个节点 / {len(snapshot.topics)} 个话题 · '
+                   f'当前显示 {len(visible)} 个{label}')
+        if query and not visible:
+            message += '（无匹配结果）'
+        if snapshot.errors:
+            message += '\n查询未完整成功：' + '；'.join(snapshot.errors)
+        self.query_one('#ros-status', Static).update(message)
+
+    @on(DataTable.RowSelected, '#ros-entities')
+    def select_ros_entity(self, event):
+        name = str(event.data_table.get_row(event.row_key)[0])
+        kind = self.query_one('#ros-kind', Select).value
+        self.load_ros_detail(kind, name, self.ros_revision)
+
+    @work(exclusive=True, group='ros-detail')
+    async def load_ros_detail(self, kind, name, revision):
+        self.query_one('#environment-settings', Collapsible).collapsed = True
+        self.query_one('#ros-detail-title', Static).update(f'{"话题" if kind == "topic" else "节点"}详情 · {name}')
+        self.show_ros_detail(True)
+        log = self.query_one('#ros-detail', RichLog)
+        log.clear()
+        log.write(f'正在查询 {name}…')
+        try:
+            detail = await asyncio.to_thread(inspection.ros_detail, kind, name)
+        except inspection.InspectionError as error:
+            detail = str(error)
+        if revision != self.ros_revision:
+            return
+        log.clear()
+        log.write(Text(f'{name}\n{detail}'))
+
+    @work(exclusive=True, group='container-list')
+    async def refresh_container_view(self):
+        self.containers_loaded = True
+        self.containers_revision += 1
+        self.workers.cancel_group(self, 'container-detail')
+        self.query_one('#containers-detail', RichLog).clear()
+        table = self.query_one('#containers-table', DataTable)
+        table.clear()
+        status = self.query_one('#containers-status', Static)
+        status.update('正在读取 Docker 容器…')
+        try:
+            containers = await asyncio.to_thread(inspection.container_list)
+        except inspection.InspectionError as error:
+            status.update(str(error))
+            return
+        for item in containers:
+            table.add_row(*(Text(item.get(key, '')) for key in ('Names', 'Image', 'Status', 'Ports')), key=item['ID'])
+        running = sum(item.get('State') == 'running' for item in containers)
+        status.update(f'共 {len(containers)} 个容器，{running} 个运行中；点击查看详情。' if containers else '当前 Docker context 中没有容器。')
+
+    @on(DataTable.RowSelected, '#containers-table')
+    def select_container_entity(self, event):
+        self.load_container_detail(str(event.row_key.value), self.containers_revision)
+
+    @work(exclusive=True, group='container-detail')
+    async def load_container_detail(self, identifier, revision):
+        log = self.query_one('#containers-detail', RichLog)
+        log.clear()
+        log.write('正在读取容器详情…')
+        try:
+            detail = await asyncio.to_thread(inspection.container_detail, identifier)
+        except inspection.InspectionError as error:
+            detail = str(error)
+        if revision != self.containers_revision:
+            return
+        log.clear()
+        log.write(Text(detail))
 
     def form_values(self):
         supplied = {}
@@ -241,6 +420,8 @@ class DevKitApp(App[str]):
             widget = self.query_one(f'#param-{key}')
             value = widget.value
             spec = self.project_record['parameters'][key]
+            if not widget.display:
+                continue
             if value is Select.BLANK:
                 value = ''
             if value == '' and not spec.get('required') and 'default' not in spec:
@@ -279,9 +460,42 @@ class DevKitApp(App[str]):
                     raise EnvironmentError(str(error) + '\n已切换容器模式；请检查容器名、挂载或已有容器，再点击创建项目。') from error
         return {'package_name': name, **supplied}, output, plan.project_path
 
+    @on(Input.Changed)
+    def update_project_destination(self, event):
+        if event.input.id not in {'output', 'param-package_name'}:
+            return
+        from pathlib import Path
+        names = self.query('#param-package_name')
+        output = self.query_one('#output', Input).value.strip()
+        name = names.first().value.strip() if names else ''
+        if not name or not output:
+            text = '最终目录：请填写生成位置和软件包名称'
+        else:
+            try:
+                destination = Path(output).expanduser().resolve() / name
+                text = f'最终目录：{destination}'
+                if destination.exists():
+                    text += '\n目标已存在，请更换位置或名称；不会覆盖。'
+            except (OSError, ValueError, RuntimeError) as error:
+                text = f'目录无效：{error}'
+        self.query_one('#project-destination', Static).update(text)
+
     @on(Button.Pressed)
     async def button_pressed(self, event):
         identifier = event.button.id
+        if identifier == 'ros-back':
+            self.action_back_to_ros_list()
+            return
+        if identifier == 'refresh-ros':
+            self.refresh_ros()
+            return
+        if identifier == 'refresh-containers':
+            self.refresh_container_view()
+            return
+        if identifier == 'toggle-environment':
+            widget = self.query_one('#environment-settings', Collapsible)
+            widget.collapsed = not widget.collapsed
+            return
         if identifier in {'view-logs', 'back-to-form'}:
             self.show_tab('logs-tab' if identifier == 'view-logs' else 'create-tab')
             return
@@ -458,6 +672,14 @@ class DevKitApp(App[str]):
             await self.terminate_process()
 
     async def action_refresh(self):
+        active = self.query_one('#tabs', TabbedContent).active
+        if active == 'ros-tab':
+            self.refresh_ros()
+            self.refresh_environment()
+            return
+        if active == 'containers-tab':
+            self.refresh_container_view()
+            return
         if self.busy:
             self.notify('任务运行中，请完成或取消后再刷新模板。')
             return

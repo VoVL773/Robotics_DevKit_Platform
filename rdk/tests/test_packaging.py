@@ -24,17 +24,23 @@ def test_installed_wheel_contains_all_templates(tmp_path):
         assert result.returncode == 0, result.stdout + result.stderr
     template_wheel = next(wheels.glob('robot_cli_templates-*.whl'))
     with ZipFile(template_wheel) as archive:
-        assert 'rdk_templates/ros2-python-1.1/.rdp/skeleton/setup.py' in archive.namelist()
+        assert 'rdk_templates/ros2-python-1.1/.rdp/skeleton/README.md' in archive.namelist()
         assert 'rdk_templates/ros2-cpp-1.1/.rdp/ci.yml' in archive.namelist()
-        assert not any('robot-task-lite' in name or name.lower().endswith('.stl')
+        assert 'rdk_templates/ros2-interfaces-1.0/msg/{{msg_name}}.msg' in archive.namelist()
+        assert 'rdk_templates/ros2-interfaces-1.0/.rdp/skeleton/msg/{{msg_name}}.msg' in archive.namelist()
+        assert 'rdk_templates/ros2-bajie-wave-1.0/.rdp/previews/frames.pdf' in archive.namelist()
+        assert 'rdk_templates/ros2-bajie-wave-1.0/.rdp/previews/model.gif' in archive.namelist()
+        assert 'rdk_templates/ros2-bajie-wave-1.0/meshes/arm1_link.STL' in archive.namelist()
+        assert not any('robot-task-lite' in name
                        or '__pycache__' in name or name.endswith('.pyc') for name in archive.namelist())
     result = subprocess.run([sys.executable, '-c',
                              'from setuptools.build_meta import build_sdist; import sys; build_sdist(sys.argv[1])',
                              str(wheels)], cwd=template_source, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
     with tarfile.open(next(wheels.glob('*.tar.gz'))) as archive:
-        assert not any('robot-task-lite' in name or name.lower().endswith('.stl') for name in archive.getnames())
-        assert any('/.rdp/skeleton/setup.py' in name for name in archive.getnames())
+        assert not any('robot-task-lite' in name for name in archive.getnames())
+        assert any('/ros2-bajie-wave-1.0/meshes/arm1_link.STL' in name for name in archive.getnames())
+        assert any('/.rdp/skeleton/README.md' in name for name in archive.getnames())
     wheel = next(wheels.glob('robot_cli-*.whl'))
     with ZipFile(wheel) as archive:
         assert not any('__pycache__' in name or name.endswith('.pyc') for name in archive.namelist())
@@ -54,7 +60,7 @@ def test_installed_wheel_contains_all_templates(tmp_path):
                             env={**os.environ, 'PYTHONPATH': str(target)},
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert 'project' in result.stdout and 'template' in result.stdout and 'env' in result.stdout
+    assert 'project' in result.stdout and 'rdk-desktop' in result.stdout
     script = '''
 import ast
 import sys
@@ -72,7 +78,7 @@ from rdk_cli import template_store as store
 assert Path(cli.__file__).is_relative_to(Path(sys.argv[1]))
 assert store.BUILTIN_ROOT.is_relative_to(Path(sys.argv[1]))
 assert {(record['name'], record['version']) for record in store.inventory()} == {
-    ('ros2-cpp', '1.1.0'), ('ros2-python', '1.1.0')}
+    ('ros2-cpp', '1.1.0'), ('ros2-python', '1.1.0'), ('ros2-interfaces', '1.0.0'), ('ros2-bajie-wave', '1.0.0')}
 
 assert all(record['name'] != 'robot-task-lite' for record in store.inventory())
 for record in store.inventory():
@@ -84,7 +90,7 @@ for record in store.inventory():
     assert (destination / 'README.md').is_file()
     for path in destination.rglob('*.py'):
         ast.parse(path.read_text())
-for reference in ('ros2-cpp', 'ros2-python'):
+for reference in ('ros2-cpp', 'ros2-python', 'ros2-interfaces'):
     record = store.resolve(reference)
     render_skeleton(record, Path(sys.argv[2]) / ('blank_' + reference), {'package_name': 'blank'})
     assert (Path(sys.argv[2]) / ('blank_' + reference) / 'README.md').is_file()
@@ -103,4 +109,5 @@ create_project(plan)
                             cwd=tmp_path, env={**os.environ, 'ROBOT_CLI_TEMPLATE_HOME': str(tmp_path / 'store')},
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert (tmp_path / 'generated/standalone/standalone/hello_node.py').is_file()
+    assert (tmp_path / 'generated/standalone/README.md').is_file()
+    assert not (tmp_path / 'generated/standalone/standalone/hello_node.py').exists()

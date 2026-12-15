@@ -1,0 +1,121 @@
+{
+  "parameters": {
+    "package_name": {
+      "type": "string",
+      "required": true,
+      "pattern": "[a-z](?:[a-z0-9_]*[a-z0-9])?",
+      "label": "项目名称"
+    },
+    "maintainer": {
+      "type": "string",
+      "default": "Robotics DevKit contributors",
+      "required": true,
+      "pattern": "[\\w .@+\\-]+",
+      "label": "维护者"
+    },
+    "maintainer_email": {
+      "type": "string",
+      "default": "maintainer@example.com",
+      "pattern": "[\\w.+\\-]+@[\\w.\\-]+\\.[A-Za-z]{2,}",
+      "label": "维护者邮箱"
+    },
+    "license": {
+      "type": "string",
+      "default": "Apache-2.0",
+      "pattern": "[A-Za-z0-9][A-Za-z0-9. +\\-]*",
+      "label": "许可证"
+    },
+    "ros_distro": {
+      "type": "string",
+      "default": "jazzy",
+      "enum": [
+        "humble",
+        "jazzy"
+      ],
+      "label": "ROS 发行版"
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      {
+        "os": "ubuntu",
+        "version": "22.04",
+        "ros": "humble",
+        "python": ">=3.10,<3.11"
+      },
+      {
+        "os": "ubuntu",
+        "version": "24.04",
+        "ros": "jazzy",
+        "python": ">=3.12,<3.13"
+      }
+    ],
+    "cuda": {
+      "required": false,
+      "versions": [],
+      "note": "ROS 节点本身不依赖 CUDA；GPU 感知/仿真插件需独立兼容验证"
+    },
+    "frameworks": {
+      "rclcpp": "humble/jazzy",
+      "rclpy": "humble/jazzy"
+    },
+    "simulators": []
+  },
+  "name": "ros2-bajie-wave",
+  "version": "1.0.0",
+  "description": "八界机器人模型：在 RViz 中自动挥动六轴机械臂，附模型与 TF 树预览",
+  "kind": "ros2_python",
+  "status": "published",
+  "maintainer": "Robotics DevKit contributors",
+  "environment": [
+    "Ubuntu 24.04 + ROS 2 Jazzy（本机验证）",
+    "Ubuntu 22.04 + ROS 2 Humble（未实测）"
+  ],
+  "dependencies": [
+    "rclpy",
+    "sensor_msgs",
+    "robot_state_publisher",
+    "xacro",
+    "rviz2",
+    "launch_ros",
+    "ament_index_python",
+    "tf2_tools"
+  ],
+  "ros_distro": [
+    "humble",
+    "jazzy"
+  ],
+  "changelog": [
+    "1.0.0: 基于八界开源模型新增限位内的关节动画、RViz 演示、模型预览与运行时 TF PDF。"
+  ],
+  "preview_assets": {
+    "model": ".rdp/previews/model.gif",
+    "tf_tree": ".rdp/previews/frames.png",
+    "tf_pdf": ".rdp/previews/frames.pdf"
+  },
+  "generation": {
+    "ros": {
+      "build_type": "ament_python",
+      "node_dependency": null,
+      "runtime_dependencies": [
+        "rclpy",
+        "sensor_msgs",
+        "robot_state_publisher",
+        "xacro",
+        "rviz2",
+        "launch_ros",
+        "ament_index_python",
+        "tf2_tools"
+      ],
+      "test_dependency": "python3-pytest"
+    },
+    "smoke_engine": "ros2",
+    "next_steps": [
+      "cd {{workspace_shell}}",
+      "source /opt/ros/{{ros_distro}}/setup.bash",
+      "colcon build --symlink-install --packages-select {{package_name}}",
+      "source install/setup.bash",
+      "ros2 launch {{package_name}} wave.launch.py"
+    ]
+  }
+}

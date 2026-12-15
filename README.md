@@ -1,60 +1,47 @@
 # Robotics DevKit Platform
 
-维护者：**VoVL773**。
+维护者：**VoVL773**。本地桌面软件负责模板管理与环境查看，CLI 负责创建项目。
 
-面向机器人与具身智能研发的工程工具平台。当前交付 **robot-cli v1.1 终端版**：
-Textual 全屏终端工作台、版本化模板管理，以及 ROS 2 C++、ROS 2 Python 两个模板（均为 1.1.0）。
+首次使用可直接启动桌面：
 
 ```bash
-bash setup.sh
+bash start-desktop.sh
 ```
 
-脚本会准备虚拟环境、安装 CLI、配置启动入口与 Bash/Zsh 的 PATH，无需 sudo。
-需要 Python 3.10+、venv 和安装依赖所需的网络。配置完成后，新开终端，在任意目录输入：
+默认进入模板库并在后台检测环境，必需项目未就绪时才显示配置页。点击「一键配置」自动配置桌面依赖、CLI、终端 PATH 和应用菜单入口。缺少系统软件包时弹出系统密码授权窗口；
+安装成功后自动重新检测，完成配置即可使用。VS Code 插件通过软件内「VS Code 插件」按钮查看随附 VSIX 及导入步骤。
+当前支持 Ubuntu 22.04 / 24.04 对应的 GTK 运行库，22.04 完整系统尚未实测。
+也可直接运行 `bash setup.sh --desktop` 完成命令行安装。
+
+需要 Python 3.10+；首次安装 CLI 依赖需要网络。桌面使用系统 GTK ≥ 4.6 / libadwaita ≥ 1.1 运行库，不需要 Node.js 或 Rust。
+安装后在应用菜单搜索 **Robotics DevKit**，也可运行 `rdk-desktop`。
+这是本机试用安装：桌面程序保存在 `~/.local/lib/robotics-devkit`，Python 后端复用仓库内虚拟环境，仓库和虚拟环境需保留。
+只安装 CLI 时使用 `bash setup.sh`。
+
+桌面软件使用 Python + GTK 4 + libadwaita，窄窗口自动收起左侧导航：
+
+- **模板库**：查看版本、说明、参数与源文件；机器人模板支持模型动图、可缩放的 TF 树预览和原始 PDF。可启停、评审发布、打开模板目录。
+- **添加 / 导入**：新建草稿，导入本地目录、Git 仓库或注册表；已有版本不覆盖。
+- **ROS 监看**：选择本机 Humble / Jazzy，切换节点或话题；话题显示类型（`ros2 topic list -t`），点击查看连接和 QoS，可手动刷新列表。
+- **容器查看**：只读列出当前 Docker context 的容器，查看状态、挂载和端口。
+
+CLI 与软件共用模板库。裸命令 `ros-cli` 进入项目创建向导，也支持脚本调用：
 
 ```bash
-ros-cli
-```
-
-无需进入仓库或激活虚拟环境。`ros-cli` 与 `robot-cli` 支持相同的参数和子命令，
-配置详情与开发安装方式见[快速上手](rdk/docs/quickstart.md)。
-
-不带参数进入可点击的全屏终端界面，提供“项目创建 / 模板管理 / 环境检查 / 构建日志”四个页面。
-创建项目时先选择模板，再选择对应版本；默认选择该模板最新的已发布且启用版本。
-支持鼠标、Tab 切换焦点、F5 刷新和 Ctrl+Q 退出；任务在后台执行，可查看实时日志并取消。
-默认成功后自动退出，也可在表单中取消勾选，留在界面查看结果。
-旧版逐步问答向导保留为 `robot-cli --wizard`。
-也可以使用子命令编写脚本：
-
-```bash
-robot-cli template list
-robot-cli template info ros2-cpp-package@1.1.0
 source /opt/ros/jazzy/setup.bash
-robot-cli project create ros2-cpp-package@1.1.0 \
-  --name demo_cpp --node-name demo_node --maintainer 'Team' \
-  --output ~/demo_ws/src --git --ci --smoke-test
+ros-cli project create ros2-interfaces --name robot_interfaces --output ~/demo_ws/src \
+  --ros-distro jazzy --param interface_types=msg_srv --param msg_name=RobotStatus --param srv_name=SetMode
 ```
 
-ROS 模板 1.1 支持 Ubuntu 22.04 + Humble、Ubuntu 24.04 + Jazzy；本机不匹配时提示选择已有容器或新建容器，填写名称和挂载目录。模板管理无需 ROS。
-桌面图形界面及 P1 模板留待后续实现。
+内置 `ros2-cpp@1.1.0`、`ros2-python@1.1.0`、`ros2-interfaces@1.0.0` 和 `ros2-bajie-wave@1.0.0`。
+八界模板提供整机模型与 RViz 自动挥臂示例，使用 `ros-cli project create ros2-bajie-wave --name bajie_demo --output ~/demo_ws/src` 生成。
+模型来自[科沃斯八界开源模型仓库](https://gitcode.com/ecovacs-bajie/ecovacs-bajie-urdf)，归原作者及相应权利人所有；本项目添加可视化演示与模板集成。资源取用记录、改动及许可情况见[模型来源声明](templates/rdk_templates/ros2-bajie-wave-1.0/docs/MODEL_SOURCE.md)。
+Python/C++ 模板保留 `ros2 pkg create` 原生骨架与默认测试，不生成演示节点或占位目录。
+接口模板按所选 msg、srv、action 及名称生成文件与构建配置，字段自行填写。
+旧模板、环境管理子命令保留兼容，从 CLI 主帮助隐藏；原 Textual 界面保留源码，默认不再启动。
 
-- [快速上手](rdk/docs/quickstart.md)：向导、项目创建、构建与测试。
-- [模板管理](rdk/docs/template-management.md)：版本、参数、启停、评审与 Git/注册表导入。
-- [环境管理](rdk/docs/environments.md)：doctor、CPU 容器、Dev Container、依赖锁与可选 GPU。
-- [目录结构](rdk/docs/dir_intro.md)：源码、资源与测试。
-- [验证记录](rdk/docs/verification.md)：本地验证范围与执行方法。
-- [任务要求](任务要求.md)和[实施路线](实施方案与开发路线.md)：阶段规划；其中早期现状描述是历史基线，当前功能以本 README 为准。
-
-环境管理（默认 CPU，GPU 按需选择）：
-
-```bash
-robot-cli env list
-robot-cli env doctor
-robot-cli env containers ros2-humble-dev
-robot-cli env init all --workspace .
-robot-cli env shell ros2-humble-dev
-```
-
-所有模板均支持 **生成示例代码**（默认）/ **不生成示例代码**，可在项目创建页或向导选择；CLI 使用 `--examples` / `--no-examples`。无示例模式仅生成工程骨架，不运行演示任务，详见 [选项说明](rdk/docs/quickstart.md#选择是否生成示例代码)。
-
-公共模板统一位于 [`templates/`](templates/README.md)，与 CLI 源码分开维护、独立打包。
+- [快速上手](rdk/docs/quickstart.md)
+- [模板管理](rdk/docs/template-management.md)
+- [环境管理](rdk/docs/environments.md)
+- [桌面开发](desktop/README.md)
+- [目录结构](rdk/docs/dir_intro.md)

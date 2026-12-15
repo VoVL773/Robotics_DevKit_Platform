@@ -1,6 +1,6 @@
 """项目应用服务：统一校验、生成计划、文件生成和冒烟测试，不导入 CLI/TUI。"""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 from pathlib import Path
 import re
@@ -82,6 +82,8 @@ def prepare_project(request: ProjectRequest, *, check_host: bool = True) -> Proj
         raise store.TemplateError('package_name 应通过项目名称传入，不能重复提供')
     values = store.parameters(record, {'package_name': request.name, **request.parameters})
     generation = record.get('generation', {})
+    if generation.get('examples') is False:
+        request = replace(request, include_examples=False)
     ci_key = 'ci' if request.include_examples else 'skeleton_ci'
     smoke_key = 'smoke_commands' if request.include_examples else 'skeleton_smoke_commands'
     if request.ci and not generation.get(ci_key):

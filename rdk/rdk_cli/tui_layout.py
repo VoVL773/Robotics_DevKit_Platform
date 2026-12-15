@@ -41,12 +41,31 @@ WORKBENCH_CSS = '''
     Button { margin-right: 1; }
     Checkbox { margin: 0; height: auto; }
     #project-error { height: auto; color: $error; margin-top: 1; }
+    #project-destination { height: auto; color: $primary; margin-top: 1; }
+    #environment-settings { max-height: 12; }
+    #environment-settings.-collapsed { display: none; }
     #job-status { height: auto; background: $rdk-job-bg; padding: 0 2; color: $primary; }
     #template-table { height: 10; border: round $secondary; }
     #template-detail { height: auto; padding: 1; border: round $secondary; margin-top: 1; }
     .form-section { height: auto; padding: 0 1 1 1; }
     #management-message { height: auto; color: $primary; margin-top: 1; }
     #environment-report { height: auto; border: round $secondary; padding: 1 2; }
+    #ros-context, #ros-status, #containers-status { height: auto; margin-bottom: 1; }
+    #ros-toolbar { height: 3; margin-bottom: 1; }
+    #ros-kind { width: 16; margin-right: 1; }
+    #ros-filter { width: 1fr; margin-right: 1; }
+    #refresh-ros { width: 12; min-width: 12; }
+    #toggle-environment { width: 16; min-width: 16; margin-right: 0; }
+    #ros-entities { height: 1fr; border: round $secondary; }
+    #ros-detail { height: 1fr; border: none; display: none; }
+    #ros-back, #ros-detail-title { display: none; }
+    #ros-detail-title { width: 1fr; height: 3; content-align: left middle; }
+    #containers-detail { height: 1fr; min-height: 4; border: round $secondary; padding: 0 1; }
+    #containers-table { height: 12; border: round $secondary; }
+    #ros-tab > .buttons, #containers-tab > .buttons { margin-top: 0; margin-bottom: 1; }
+    Screen.compact #ros-context, Screen.compact #ros-status { margin-bottom: 0; }
+    Screen.compact #ros-toolbar { margin-bottom: 0; }
+    Screen.compact #containers-table { height: 7; }
     #build-log { height: 1fr; border: round $secondary; background: $rdk-log-bg; }
     #running { height: 1; display: none; }
     #running.visible { display: block; }
@@ -56,7 +75,7 @@ WORKBENCH_CSS = '''
 def compose_workbench() -> ComposeResult:
     yield Header()
     with TabbedContent(initial='create-tab', id='tabs'):
-        with TabPane('项目创建', id='create-tab'):
+        with TabPane('创建项目', id='create-tab'):
             with Horizontal(id='create-layout'):
                 with VerticalScroll(id='template-sidebar'):
                     yield Static('01  选择模板', classes='heading')
@@ -73,7 +92,8 @@ def compose_workbench() -> ComposeResult:
                             yield Static('正在加载模板…')
                         yield Label('生成位置（ROS 建议选择工作空间 src 目录）')
                         yield Input(str(Path.cwd()), id='output')
-                        yield Label('示例代码')
+                        yield Static('最终目录：填写软件包名称后显示', id='project-destination', markup=False)
+                        yield Label('示例代码', id='project-examples-label')
                         yield Select([('生成示例代码', 'yes'), ('不生成示例代码', 'no')],
                                      value='yes', allow_blank=False, id='project-examples')
                         yield Checkbox('初始化 Git 仓库', id='git')
@@ -94,7 +114,7 @@ def compose_workbench() -> ComposeResult:
                     with Horizontal(classes='buttons', id='project-actions'):
                         yield Button('创建项目', variant='primary', id='create-project')
                         yield Button('查看日志', id='view-logs')
-        with TabPane('模板管理', id='manage-tab'):
+        with TabPane('模板', id='manage-tab'):
             with VerticalScroll():
                 yield Static('模板版本与发布状态', classes='heading')
                 yield DataTable(id='template-table', cursor_type='row')
@@ -109,6 +129,7 @@ def compose_workbench() -> ComposeResult:
                 yield Static('', id='management-message', markup=False)
                 with Collapsible(title='新建团队模板', collapsed=True):
                     with Vertical(classes='form-section'):
+                        yield Static('按普通 ROS 包组织源码；包名使用 {{package_name}}，其他可变项在模板参数中声明。', classes='hint', markup=False)
                         yield Label('模板名称')
                         yield Input(placeholder='team-demo', id='draft-name')
                         yield Label('版本')
@@ -130,16 +151,31 @@ def compose_workbench() -> ComposeResult:
                         yield Label('仓库内模板子目录')
                         yield Input('.', id='import-subdir')
                         yield Button('导入为草稿', id='import-template', variant='primary')
-        with TabPane('环境检查', id='env-tab'):
-            with VerticalScroll():
-                yield Static('当前终端环境', classes='heading')
-                yield Static('Humble 对应 Ubuntu 22.04；Jazzy 对应 Ubuntu 24.04；跨版本可使用容器。', classes='hint')
-                yield Static('', id='environment-report', markup=False)
-                yield Button('重新检查', id='check-environment', variant='primary')
-                yield Static('界面主题', classes='heading')
-                yield Static('切换后立即生效并记住选择；也可按 Ctrl+T 循环切换。', classes='hint')
-                yield Select([(spec.label, spec.name) for spec in palette.THEMES.values()],
-                             value=palette.active_name(), allow_blank=False, id='theme-select')
+        with TabPane('ROS 信息', id='ros-tab'):
+            yield Static('', id='ros-context', markup=False)
+            with Horizontal(id='ros-toolbar'):
+                yield Button('返回列表', id='ros-back', variant='primary')
+                yield Static('', id='ros-detail-title', markup=False)
+                yield Select([('话题', 'topic'), ('节点', 'node')], value='topic', allow_blank=False, id='ros-kind')
+                yield Input(placeholder='搜索名称、类型或命名空间', id='ros-filter')
+                yield Button('刷新 ROS', id='refresh-ros', variant='primary')
+                yield Button('环境 / 主题', id='toggle-environment')
+            with Collapsible(title='当前终端环境与主题', collapsed=True, id='environment-settings'):
+                with VerticalScroll():
+                    yield Static('', id='environment-report', markup=False)
+                    yield Button('重新检查', id='check-environment')
+                    yield Select([(spec.label, spec.name) for spec in palette.THEMES.values()],
+                                 value=palette.active_name(), allow_blank=False, id='theme-select')
+            yield Static('点击节点或话题查看详情；也可用方向键选择后按 Enter。', id='ros-status', markup=False)
+            yield DataTable(id='ros-entities', cursor_type='row')
+            yield RichLog(id='ros-detail', wrap=True, markup=False, auto_scroll=False)
+        with TabPane('容器查看', id='containers-tab'):
+            yield Static('查看当前 Docker context 的全部容器及运行状态。', classes='hint')
+            with Horizontal(classes='buttons'):
+                yield Button('刷新容器', id='refresh-containers', variant='primary')
+            yield Static('点击容器查看挂载和端口；也可用方向键选择后按 Enter。', id='containers-status', markup=False)
+            yield DataTable(id='containers-table', cursor_type='row')
+            yield RichLog(id='containers-detail', wrap=True, markup=False, auto_scroll=False)
         with TabPane('构建日志', id='logs-tab'):
             yield Static('生成、构建与测试输出', id='log-heading', classes='heading')
             yield LoadingIndicator(id='running')

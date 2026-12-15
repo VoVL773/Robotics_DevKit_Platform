@@ -12,10 +12,11 @@ from rdk_cli.version import cli_version
 runner = CliRunner()
 
 
-def test_builtin_inventory_only_contains_latest_cpp_and_python():
+def test_builtin_inventory_contains_node_and_interface_templates():
     records = [record for record in store.inventory() if record['builtin']]
     assert {(record['name'], record['version']) for record in records} == {
-        ('ros2-cpp', '1.1.0'), ('ros2-python', '1.1.0'),
+        ('ros2-cpp', '1.1.0'), ('ros2-python', '1.1.0'), ('ros2-interfaces', '1.0.0'),
+        ('ros2-bajie-wave', '1.0.0'),
     }
     for reference in ('ros2-cpp@1.0.0', 'ros2-python@1.0.0', 'ros2-bringup',
                       'pytorch-training', 'robot-task-lite'):
@@ -167,7 +168,7 @@ def test_wizard_creates_and_exits(tmp_path):
     # 按实际列表定位测试目录模板；空输入使用参数默认值。
     records = [item for item in store.inventory() if item['status'] == 'published' and item['enabled']]
     choice = next(index for index, item in enumerate(records, 1) if item['name'] == 'aaa-demo')
-    answers = f'1\n{choice}\nBad-Name\ntrain_demo\n\n{tmp_path}\ny\nn\nn\nn\ny\n'
+    answers = f'{choice}\nBad-Name\ntrain_demo\n\n{tmp_path}\ny\nn\nn\nn\ny\n'
     result = runner.invoke(app, ["--wizard"], input=answers)
     assert result.exit_code == 0, result.output
     assert '参数错误' in result.output
@@ -178,7 +179,7 @@ def test_wizard_creates_and_exits(tmp_path):
 def test_wizard_cancel_and_exit():
     result = runner.invoke(app, ["--wizard"], input='invalid\n0\n')
     assert result.exit_code == 0
-    assert '请输入菜单' in result.output
+    assert '选择模板编号' in result.output
 
 
 def test_wizard_custom_typed_defaults(tmp_path):
@@ -193,7 +194,7 @@ def test_wizard_custom_typed_defaults(tmp_path):
     store.publish('custom-wizard@1.0.0', 'Reviewer')
     records = [item for item in store.inventory() if item['status'] == 'published' and item['enabled']]
     choice = next(index for index, item in enumerate(records, 1) if item['name'] == 'custom-wizard')
-    answers = f'1\n{choice}\ndemo\n\n\n\n{tmp_path}\ny\nn\ny\n'
+    answers = f'{choice}\ndemo\n\n\n\n{tmp_path}\ny\nn\ny\n'
     result = runner.invoke(app, ["--wizard"], input=answers)
     assert result.exit_code == 0, result.output
     lock = json.loads((tmp_path / 'demo/.robot-cli.json').read_text())

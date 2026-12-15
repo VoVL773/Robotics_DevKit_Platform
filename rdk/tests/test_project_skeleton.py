@@ -26,8 +26,12 @@ def test_all_builtin_skeletons_have_no_dangling_examples(monkeypatch, tmp_path, 
         (root / 'resource').mkdir()
         (root / 'resource/demo').touch()
         (root / 'setup.cfg').write_text('[develop]\nscript_dir=$base/lib/demo\n')
+        (root / 'setup.py').write_text("# ros2 pkg create original\nentry_points = {'console_scripts': []}\n")
+        (root / 'CMakeLists.txt').write_text('find_package(ament_cmake REQUIRED)\nament_package()\n')
+        (root / 'test').mkdir()
+        (root / 'test/test_flake8.py').write_text('# original default test\n')
     monkeypatch.setattr('rdk_cli.project_service.subprocess.run', ros_create)
-    plan = prepare_project(ProjectRequest(reference, 'demo', str(tmp_path), include_examples=False), check_host=False)
+    plan = prepare_project(ProjectRequest(reference, 'demo', str(tmp_path)), check_host=False)
     root = create_project(plan)
     assert json.loads((root / '.robot-cli.json').read_text())['include_examples'] is False
     for path in root.rglob('*.py'):
@@ -40,7 +44,12 @@ def test_all_builtin_skeletons_have_no_dangling_examples(monkeypatch, tmp_path, 
             assert "'console_scripts': []" in (root / 'setup.py').read_text()
         else:
             assert 'add_executable' not in (root / 'CMakeLists.txt').read_text()
-        assert not (root / 'test').exists()
+        assert (root / 'test/test_flake8.py').read_text() == '# original default test\n'
+        assert (root / 'package.xml').read_text() == '<package format="3"><name>demo</name></package>'
+        assert not list(root.rglob('.gitkeep'))
+        assert not (root / 'launch').exists()
+        assert not (root / 'config').exists()
+        assert 'node_name' not in plan.record['parameters']
 
 
 def test_cli_skeleton_smoke_and_ci_do_not_run_missing_examples(tmp_path):
@@ -60,3 +69,32 @@ def test_default_still_generates_examples(tmp_path):
     root = create_project(prepare_project(ProjectRequest('aaa-demo', 'demo', str(tmp_path))))
     assert (root / 'src/demo.py').exists()
     assert json.loads((root / '.robot-cli.json').read_text())['include_examples'] is True
+
+
+def test_dependency_additions_preserve_native_xml_and_tests(tmp_path):
+    from rdk_cli.project_files import add_runtime_dependencies
+
+    original = '''<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>demo</name>
+  <!-- default description and test configuration stay here -->
+  <test_depend>ament_flake8</test_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
+'''
+    manifest = tmp_path / 'package.xml'
+    manifest.write_text(original)
+    test = tmp_path / 'test/test_flake8.py'
+    test.parent.mkdir()
+    test.write_text('# original default test\n')
+    ros = {'runtime_dependencies': ['rclpy'], 'test_dependency': 'python3-pytest'}
+    add_runtime_dependencies(tmp_path, ros)
+    updated = manifest.read_text()
+    assert updated.replace('  <exec_depend>rclpy</exec_depend>\n'
+                           '  <test_depend>python3-pytest</test_depend>\n\n', '') == original
+    assert test.read_text() == '# original default test\n'
+    add_runtime_dependencies(tmp_path, ros)
+    assert manifest.read_text() == updated

@@ -6,7 +6,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from rdk_cli import theme
+from rdk_cli import theme, template_store as store
 
 console = Console(highlight=False)
 error_console = Console(highlight=False, stderr=True)
@@ -151,10 +151,14 @@ def summary(record, values, output, git, ci, smoke, examples=True):
     labels = {'package_name': '项目名称', 'node_name': '节点名称', 'maintainer': '维护者',
               'maintainer_email': '维护者邮箱', 'license': '许可证', 'ros_distro': 'ROS 发行版'}
     for key, value in values.items():
-        table.add_row(labels.get(key, key), Text(str(value)))
+        spec = record.get('parameters', {}).get(key, {})
+        if not store.parameter_active(spec, values):
+            continue
+        table.add_row(labels.get(key, spec.get('label', key)), Text(str(value)))
     table.add_row('生成位置', Text(output))
     table.add_row('Git / CI', f"{'创建' if git else '跳过'} / {'生成' if ci else '跳过'}")
-    table.add_row('示例代码', '生成示例代码' if examples else '不生成示例代码（工程骨架）')
+    if record.get('generation', {}).get('examples') is not False:
+        table.add_row('示例代码', '生成示例代码' if examples else '不生成示例代码（工程骨架）')
     table.add_row('构建测试', '执行' if smoke else '跳过')
     console.print(Panel(table, title=Text('创建前确认', style=style('warning', bold=True)),
                         border_style=style('warning'), expand=False))

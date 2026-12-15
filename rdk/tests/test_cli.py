@@ -90,4 +90,4 @@ def test_top_level_help_available_in_unsupported_environment(monkeypatch):
     monkeypatch.setenv("ROS_DISTRO", "humble")
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    assert "template" in result.output
+    assert "project" in result.output

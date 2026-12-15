@@ -6,7 +6,9 @@ CLI、问答向导、全屏工作台使用同一份定义。
 
 ## 目录约定
 
-当前内置模板仅保留 `ros2-cpp@1.1.0` 和 `ros2-python@1.1.0`，均支持 Humble/Jazzy。
+当前内置 `ros2-cpp@1.1.0`、`ros2-python@1.1.0`、`ros2-interfaces@1.0.0` 和 `ros2-bajie-wave@1.0.0`。
+八界模板包含整机模型、RViz 挥臂示例与运行时 TF PDF，已在 Jazzy 验证，Humble 未实测。
+接口模板复用 ros2_cpp 的 ament_cmake 适配器，不生成节点；可选择 msg/srv/action 或组合并填写名称。
 
 以 `ros2-python-1.1/` 为例：
 
@@ -23,7 +25,9 @@ ros2-python-1.1/
 ```
 
 示例模式复制模板根目录的内容，排除 `template.json`、`.rdp/`、`.git/` 和 Python 缓存。
-无示例模式只复制 `generation.skeleton` 指定的文件树；未声明时生成通用空目录。
+骨架模式在 `ros2 pkg create` 生成的包上追加 `generation.skeleton` 文件树；保留默认测试和构建文件。
+内置 Python/C++ 只追加说明与 .gitignore，不生成 .gitkeep、演示节点或 launch/config 空目录。
+八界保留模型示例，setup.py 按原生布局展开资源安装与节点入口；未声明骨架的外部模板生成通用空目录。
 `kind` 选择通用框架适配器（`directory`、`ros2_python`、`ros2_cpp`、`ros2_bringup`、`pytorch`），
 模板名称、表单、运行说明、CI 和自定义测试命令均从目录读取。新增业务模板优先用 `directory`；新增底层框架适配器才需要修改 RDP。
 
@@ -70,11 +74,30 @@ robot-cli project create team-demo --name my_demo --output ~/projects
 
 ## 可选生成规则
 
+机器人模板可在根级声明 `preview_assets`，供桌面详情页展示：
+
+```json
+{
+  "preview_assets": {
+    "model": ".rdp/previews/model.gif",
+    "tf_tree": ".rdp/previews/frames.png",
+    "tf_pdf": ".rdp/previews/frames.pdf"
+  }
+}
+```
+
+路径必须在模板内，不允许符号链接；模型使用 PNG / GIF，TF 图片使用 PNG，PDF 使用 `.pdf`，单个资源不超过 16 MiB。
+将资源放在 `.rdp/` 中可随模板分发，同时不复制到生成的 ROS 包。
+模型页展示 RViz 挥臂 GIF，TF 页展示 PDF 的栅格预览，支持缩放及打开原 PDF。
+这些是模板附带的验证快照，不是当前 ROS 系统的实时状态；列表扫描不会启动 ROS 或执行模板代码。
+
 `template.json` 的 `generation` 支持：
 
 | 字段 | 用途 |
 | --- | --- |
-| `skeleton` | 无示例模式的文件树，相对于模板目录 |
+| `file_conditions` | 可选文件规则：相对文件路径映射到 `{ "parameter": "参数名", "values": ["允许值"] }`；对示例和骨架文件树均生效 |
+| `examples` | 设为 false 时固定使用骨架，隐藏示例开关；省略时允许选择 |
+| `skeleton` | 骨架模式追加的文件树，相对于模板目录 |
 | `ci` / `skeleton_ci` | 对应模式的 CI 文件；未声明时不提供该能力 |
 | `next_steps` / `skeleton_next_steps` | 生成后显示的命令或说明，不自动执行 |
 | `smoke_commands` / `skeleton_smoke_commands` | 显式 `--smoke-test` 时执行的 argv 数组列表，工作目录为生成项目 |

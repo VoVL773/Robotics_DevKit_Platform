@@ -7,6 +7,7 @@ venv_dir="$repo_dir/rdk/.venv"
 bin_dir="$HOME/.local/bin"
 python_command=python3
 launcher_only=0
+desktop=0
 
 usage() {
     cat <<'HELP'
@@ -20,6 +21,7 @@ usage() {
   --venv 路径         指定虚拟环境位置（默认 rdk/.venv）
   --bin-dir 路径      指定启动命令目录（默认 ~/.local/bin）
   --launcher-only     CLI 已安装时，仅修复启动入口和 PATH，不联网安装
+  --desktop           同时安装本地桌面软件，并添加应用菜单入口
   -h, --help          显示帮助
 HELP
 }
@@ -39,6 +41,7 @@ while (($#)); do
             shift 2
             ;;
         --launcher-only) launcher_only=1; shift ;;
+        --desktop) desktop=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) printf '错误：无法识别选项 %s；请运行 bash setup.sh --help。\n' "$1" >&2; exit 2 ;;
     esac
@@ -77,7 +80,8 @@ if [[ "$launcher_only" == 0 ]]; then
         "$venv_python" -m ensurepip
     fi
     printf '正在安装 CLI 与运行依赖……\n'
-    if ! "$venv_python" -m pip install --disable-pip-version-check --no-input -e "$repo_dir/templates" -e "$repo_dir/rdk"; then
+    install_target="$repo_dir/rdk"
+    if ! "$venv_python" -m pip install --disable-pip-version-check --no-input -e "$repo_dir/templates" -e "$install_target"; then
         printf '错误：CLI 安装失败，请检查以上依赖和网络错误，再运行本脚本。\n' >&2
         exit 1
     fi
@@ -89,6 +93,9 @@ if ! "$venv_python" -I -c 'import rdk_cli.main, rdk_cli.tui' || [[ ! -x "$venv_d
 fi
 
 "$venv_python" "$repo_dir/rdk/scripts/configure_launcher.py" --venv "$venv_dir" --bin-dir "$bin_dir"
+if [[ "$desktop" == 1 ]]; then
+    bash "$repo_dir/desktop/scripts/install-local.sh" --venv "$venv_dir" --bin-dir "$bin_dir"
+fi
 
 # 在独立临时目录验收，确保启动不依赖仓库是当前目录。
 probe_dir="$(mktemp -d)"
@@ -98,8 +105,8 @@ trap 'rm -rf -- "$probe_dir"' EXIT
     "$bin_dir/ros-cli" --version
     "$bin_dir/ros-cli" template list >/dev/null
 )
-printf '\n配置完成！新开一个终端，在任意目录输入 ros-cli 即可打开全屏界面。\n'
-printf '按 Ctrl+Q 退出；查看帮助使用 ros-cli --help。\n'
+printf '\n配置完成！输入 ros-cli 创建项目；查看帮助使用 ros-cli --help。\n'
+if [[ "$desktop" == 1 ]]; then printf '本地软件：运行 rdk-desktop，或从应用菜单打开 Robotics DevKit。\n'; fi
 case ":$PATH:" in
     *:"$bin_dir":*) printf '当前终端的 PATH 已包含启动目录，现在也可以直接运行 ros-cli。\n' ;;
     *) printf '当前终端若要立即使用，请执行：export PATH=%q:"$PATH"\n' "$bin_dir" ;;

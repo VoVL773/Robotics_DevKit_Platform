@@ -7,8 +7,9 @@ from rdk_cli import project_service
 from rdk_cli.project_service import ProjectRequest, prepare_project
 
 
+@pytest.mark.parametrize('template', ['ros2-cpp', 'ros2-bajie-wave'])
 @pytest.mark.parametrize('python3', ['/opt/custom/python3', None])
-def test_smoke_python_path_is_discovered(monkeypatch, tmp_path, python3):
+def test_smoke_python_path_is_discovered(monkeypatch, tmp_path, python3, template):
     monkeypatch.setenv('ROBOT_CLI_TEMPLATE_HOME', str(tmp_path / 'templates'))
     def which(name):
         assert name == 'python3'
@@ -21,7 +22,7 @@ def test_smoke_python_path_is_discovered(monkeypatch, tmp_path, python3):
         assert kwargs['check']
         return SimpleNamespace(returncode=0)
     monkeypatch.setattr(project_service.subprocess, 'run', run)
-    plan = prepare_project(ProjectRequest('ros2-cpp', 'demo', str(tmp_path / 'src')), check_host=False)
+    plan = prepare_project(ProjectRequest(template, 'demo', str(tmp_path / 'src')), check_host=False)
     project_service.run_smoke_tests(plan)
     build = commands[0]
     assert build[:5] == ['colcon', 'build', '--symlink-install', '--packages-select', 'demo']
@@ -30,7 +31,10 @@ def test_smoke_python_path_is_discovered(monkeypatch, tmp_path, python3):
     else:
         assert '--cmake-args' not in build
         assert not any(arg.startswith('-DPython3_EXECUTABLE') for arg in build)
-    assert commands[1][:2] == ['bash', '-c']
+    if plan.request.include_examples:
+        assert commands[1][:2] == ['bash', '-c']
+    else:
+        assert len(commands) == 1
 
 
 def test_isolated_venv_falls_back_only_to_its_verified_base(monkeypatch):

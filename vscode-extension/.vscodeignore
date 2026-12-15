@@ -1,0 +1,12 @@
+node_modules/**
+src/**
+test/**
+scripts/**
+.test-*/**
+artifacts/**
+tsconfig.json
+package-lock.json
+**/__pycache__/**
+**/*.pyc
+**/*.map
+.gitignore

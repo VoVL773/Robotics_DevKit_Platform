@@ -153,3 +153,49 @@ HTTP 注册表目前不提供专门的认证参数；内部访问通过网络环
 
 公共模板集中在仓库根目录 `templates/rdk_templates/`，独立资源包的维护流程见
 [模板目录说明](../../templates/README.md)。CLI 源码不再保存模板副本。
+
+
+## 自定义创建向导（template.json）
+
+向导按 `parameters` 的声明顺序询问，`label` 是提示文字，`default` 是默认值，
+`enum` 是可选值。不配置以下扩展时，已有模板保持原流程。
+
+```json
+{
+  "parameters": {
+    "package_name": {"type": "string", "required": true},
+    "interface_types": {
+      "type": "string",
+      "default": "msg",
+      "label": "接口类型（1=msg，2=srv，12=两者）",
+      "enum": ["msg", "srv", "msg_srv"],
+      "aliases": {"1": "msg", "2": "srv", "12": "msg_srv"}
+    },
+    "msg_name": {
+      "type": "string",
+      "default": "Status",
+      "when": {"parameter": "interface_types", "values": ["msg", "msg_srv"]}
+    }
+  },
+  "generation": {
+    "examples": false,
+    "skeleton": ".rdp/skeleton",
+    "file_conditions": {
+      "msg/{{msg_name}}.msg": {
+        "parameter": "interface_types",
+        "values": ["msg", "msg_srv"]
+      }
+    }
+  }
+}
+```
+
+- `aliases`：把快捷输入转换成正式值，CLI 的 `--param interface_types=12` 也适用。
+- `when`：只在前置参数匹配时询问或显示该参数；控制参数必须排在前面。
+  隐藏参数仍保留默认值供模板占位符替换，是否生成文件由 `file_conditions` 控制。
+- `generation.examples: false`：隐藏示例选择，统一使用 `skeleton`，CLI 的示例开关也不会改变结果。
+  省略此字段或设为 `true`，继续允许用户选择示例或骨架。
+- `file_conditions`：作用于正常模板和骨架目录中的相同相对路径；只控制文件生成，不修改文件内容。
+  构建清单必须与相同条件保持一致，可参考内置 ros2-interfaces 模板的 CMakeLists.txt。
+
+新增模板主要修改自己的 JSON 与模板文件，不需要修改向导 Python 代码。

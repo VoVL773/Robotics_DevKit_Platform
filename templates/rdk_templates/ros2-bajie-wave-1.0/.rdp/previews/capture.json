@@ -1,0 +1,11 @@
+{
+  "captured_at": "2026-11-26T17:39:09.426358+08:00",
+  "ros_distro": "jazzy",
+  "package": "bajie_wave_demo",
+  "ros_domain_id": 73,
+  "fixed_frame": "base_footprint",
+  "tf_frames": 32,
+  "source": "RViz 截图与 tf2_tools view_frames --wait-time 5 的实际运行结果",
+  "live": false,
+  "model": "5 秒 / 75 帧 RViz 挥臂录制，GIF 循环播放"
+}

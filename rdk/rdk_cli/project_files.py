@@ -22,6 +22,10 @@ def render_template(record, destination, values, *, source_dir=None):
             continue
         if relative == Path('template.json'):
             continue
+        # 示例和骨架中的同名接口使用相同的选择条件。
+        rule = record.get('generation', {}).get('file_conditions', {}).get(relative.as_posix())
+        if rule and values.get(rule['parameter']) not in rule['values']:
+            continue
         if source.is_symlink():
             raise store.TemplateError(f'模板包含不支持的符号链接：{relative}')
         target = destination / replace(str(relative))
@@ -71,18 +75,22 @@ def render_text(text, values):
 def add_runtime_dependencies(project_path, ros, *, include_examples=True):
     """ROS 通用元数据适配；依赖名称由模板 generation.ros 声明。"""
     package_xml = project_path / 'package.xml'
-    tree = ET.parse(package_xml)
-    root = tree.getroot()
+    original = package_xml.read_text(encoding='utf-8')
+    root = ET.fromstring(original)
     dependencies = list(ros.get('runtime_dependencies', []))
     if include_examples:
         dependencies += ros.get('example_dependencies', [])
+    additions = []
     for dependency in dependencies:
         if not any(child.text == dependency for child in root if child.tag in {'depend', 'exec_depend'}):
             ET.SubElement(root, 'exec_depend').text = dependency
+            additions.append(f'  <exec_depend>{dependency}</exec_depend>')
     test_dependency = ros.get('test_dependency')
     if include_examples and test_dependency and not any(child.text == test_dependency for child in root):
-        ET.SubElement(root, 'test_depend').text = test_dependency
-    for filename in ('test_copyright.py', 'test_flake8.py', 'test_pep257.py'):
-        (project_path / 'test' / filename).unlink(missing_ok=True)
-    ET.indent(tree, space='  ')
-    tree.write(package_xml, encoding='utf-8', xml_declaration=True)
+        additions.append(f'  <test_depend>{test_dependency}</test_depend>')
+    if additions:
+        # 仅添加缺少的依赖，保留原始 XML 声明、注释、缩进与默认测试文件。
+        marker = '  <export>' if '  <export>' in original else '</package>'
+        updated = original.replace(marker, '\n'.join(additions) + '\n\n' + marker, 1)
+        ET.fromstring(updated)
+        package_xml.write_text(updated, encoding='utf-8')

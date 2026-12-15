@@ -81,6 +81,14 @@ def validate_manifest(manifest):
     if not isinstance(aliases, list) or any(not isinstance(alias, str) or not re.fullmatch(NAME, alias) for alias in aliases):
         raise TemplateError('aliases 必须是合法模板名称的列表')
     validate_generation(manifest.get('generation', {}))
+    previews = manifest.get('preview_assets', {})
+    if not isinstance(previews, dict) or previews.keys() - {'model', 'tf_tree', 'tf_pdf'}:
+        raise TemplateError('preview_assets 仅支持 model、tf_tree、tf_pdf')
+    for key, value in previews.items():
+        suffixes = {'.pdf'} if key == 'tf_pdf' else ({'.png', '.gif'} if key == 'model' else {'.png'})
+        if (not isinstance(value, str) or not value or Path(value).is_absolute()
+                or '..' in Path(value).parts or Path(value).suffix.lower() not in suffixes):
+            raise TemplateError(f'preview_assets.{key} 必须是模板内的 {" / ".join(sorted(suffixes))} 相对路径')
     parameters = manifest.get('parameters')
     if not isinstance(parameters, dict):
         raise TemplateError('parameters 必须是对象')
@@ -105,6 +113,26 @@ def validate_manifest(manifest):
                 raise TemplateError(f'参数 {key} 的 {bound} 必须是有限数值')
         if 'default' in spec:
             validate_value(key, spec['default'], spec)
+    for key, spec in parameters.items():
+        aliases = spec.get('aliases', {})
+        if not isinstance(aliases, dict) or any(not isinstance(alias, str) for alias in aliases):
+            raise TemplateError(f'参数 {key} 的 aliases 必须是字符串键的对象')
+        for value in aliases.values():
+            validate_value(key, value, {k: v for k, v in spec.items() if k != 'aliases'})
+        rule = spec.get('when')
+        if rule is not None:
+            if (not isinstance(rule, dict) or set(rule) != {'parameter', 'values'}
+                    or rule['parameter'] not in list(parameters)[:list(parameters).index(key)]
+                    or not isinstance(rule['values'], list) or not rule['values']):
+                raise TemplateError(f'参数 {key} 的 when 必须引用前置参数并声明非空 values')
+            for value in rule['values']:
+                validate_value(rule['parameter'], value, parameters[rule['parameter']])
+    for rule in manifest.get('generation', {}).get('file_conditions', {}).values():
+        spec = parameters.get(rule['parameter'])
+        if spec is None:
+            raise TemplateError('file_conditions 引用了未定义的参数')
+        for value in rule['values']:
+            validate_value(rule['parameter'], value, spec)
     if 'package_name' not in parameters or parameters['package_name']['type'] != 'string':
         raise TemplateError('parameters 必须包含 string 类型的 package_name')
     return manifest
@@ -114,9 +142,20 @@ def validate_generation(generation):
     if not isinstance(generation, dict):
         raise TemplateError('generation 必须是对象')
     allowed = {'skeleton', 'ci', 'skeleton_ci', 'next_steps', 'skeleton_next_steps',
-               'smoke_engine', 'smoke_commands', 'skeleton_smoke_commands', 'ros'}
+               'smoke_engine', 'smoke_commands', 'skeleton_smoke_commands', 'ros', 'file_conditions', 'examples'}
     if generation.keys() - allowed:
         raise TemplateError(f'未知 generation 字段：{", ".join(sorted(generation.keys() - allowed))}')
+    if 'examples' in generation and not isinstance(generation['examples'], bool):
+        raise TemplateError('generation.examples 必须为布尔值')
+    conditions = generation.get('file_conditions', {})
+    if not isinstance(conditions, dict):
+        raise TemplateError('generation.file_conditions 必须是对象')
+    for path, rule in conditions.items():
+        if (not isinstance(path, str) or not path or Path(path).is_absolute() or '..' in Path(path).parts
+                or not isinstance(rule, dict) or set(rule) != {'parameter', 'values'}
+                or not isinstance(rule['parameter'], str) or not isinstance(rule['values'], list)
+                or not rule['values']):
+            raise TemplateError('file_conditions 必须使用相对文件路径，并声明 parameter 和非空 values 列表')
     for key in ('skeleton', 'ci', 'skeleton_ci'):
         value = generation.get(key)
         if key in generation and (not isinstance(value, str) or not value or
@@ -217,6 +256,11 @@ def validate_value(key, value, spec):
         raise TemplateError(f'参数 {key} 必须为 {spec["type"]}')
     if spec['type'] == 'number' and not math.isfinite(value):
         raise TemplateError(f'参数 {key} 必须为有限数值')
+    aliases = spec.get('aliases', {})
+    if not isinstance(aliases, dict):
+        raise TemplateError(f'参数 {key} 的 aliases 必须是对象')
+    if isinstance(value, str):
+        value = aliases.get(value, value)
     if 'enum' in spec and value not in spec['enum']:
         raise TemplateError(f'参数 {key} 必须是 {spec["enum"]} 之一')
     if 'pattern' in spec and not re.fullmatch(spec['pattern'], str(value)):
@@ -232,6 +276,12 @@ def validate_value(key, value, spec):
     if spec.get('required') and isinstance(value, str) and not value.strip():
         raise TemplateError(f'必填参数 {key} 不能为空')
     return value
+
+
+def parameter_active(spec, values):
+    """按前置参数决定是否询问/显示当前参数。"""
+    rule = spec.get('when')
+    return not rule or values.get(rule['parameter']) in rule['values']
 
 
 def parameters(record, supplied):

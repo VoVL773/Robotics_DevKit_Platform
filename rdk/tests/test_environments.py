@@ -272,10 +272,11 @@ def test_container_identity_supports_different_host_uid_gid(monkeypatch, tmp_pat
     assert (target / 'passwd').read_text().startswith('root:')
 
 
+@pytest.mark.parametrize('template', ['ros2-cpp', 'ros2-bajie-wave'])
 @pytest.mark.parametrize('include_examples', [True, False])
 @pytest.mark.parametrize('reuse', [True, False])
-def test_container_routes_forward_example_choice(monkeypatch, tmp_path, include_examples, reuse):
-    plan = prepare_project(ProjectRequest('ros2-cpp', 'demo', str(tmp_path / 'src'),
+def test_container_routes_forward_example_choice(monkeypatch, tmp_path, include_examples, reuse, template):
+    plan = prepare_project(ProjectRequest(template, 'demo', str(tmp_path / 'src'),
                            {'ros_distro': 'humble'}, include_examples=include_examples), check_host=False)
     calls = []
     monkeypatch.setattr(projects, 'run', lambda command, **kw: calls.append(command))
@@ -290,5 +291,6 @@ def test_container_routes_forward_example_choice(monkeypatch, tmp_path, include_
         projects.create_in_container(plan, 'new', str(tmp_path))
     creation = [cmd for cmd in calls if 'robot-cli-project' in cmd]
     assert len(creation) == 1
-    assert ('--examples' if include_examples else '--no-examples') in creation[0]
-    assert ('--no-examples' if include_examples else '--examples') not in creation[0]
+    effective_examples = plan.request.include_examples
+    assert ('--examples' if effective_examples else '--no-examples') in creation[0]
+    assert ('--no-examples' if effective_examples else '--examples') not in creation[0]

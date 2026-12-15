@@ -1,7 +1,7 @@
 {
   "name": "ros2-python",
   "version": "1.1.0",
-  "description": "ROS 2 Python 节点、参数、Launch 与测试",
+  "description": "ROS 2 Python 原生工程骨架，保留 ros2 pkg create 默认文件",
   "kind": "ros2_python",
   "priority": "P0",
   "status": "published",
@@ -11,17 +11,14 @@
     "Ubuntu 24.04 + ROS 2 Jazzy + Python 3.12"
   ],
   "dependencies": [
-    "rclpy",
-    "ament_python",
-    "launch_ros",
-    "ament_index_python",
-    "python3-pytest"
+    "ament_python"
   ],
   "ros_distro": [
     "humble",
     "jazzy"
   ],
   "changelog": [
+    "保留 ros2 pkg create 原生骨架与默认测试；不覆盖 setup.py/CMakeLists.txt，不生成演示节点与占位目录。",
     "1.1.0: 增加 Humble/Jazzy 双发行版兼容矩阵和匹配发行版的文档与 CI；1.0.0 保持不变",
     "1.0.0: 首期独立可运行模板，包含文档与自动化冒烟测试"
   ],
@@ -38,12 +35,6 @@
       "required": true,
       "pattern": "[\\w .@+\\-]+",
       "label": "维护者"
-    },
-    "node_name": {
-      "type": "string",
-      "default": "hello_node",
-      "pattern": "[a-z][a-z0-9_]*",
-      "label": "节点名称"
     },
     "maintainer_email": {
       "type": "string",
@@ -99,9 +90,9 @@
     "skeleton_ci": ".rdp/skeleton-ci.yml",
     "next_steps": [
       "cd {{workspace_shell}}",
-      "colcon build --symlink-install --packages-select {{package_name}}",
-      "source install/setup.bash",
-      "ros2 launch {{package_name}} hello.launch.py"
+      "source /opt/ros/{{ros_distro}}/setup.bash",
+      "colcon build --symlink-install",
+      "source install/setup.bash"
     ],
     "skeleton_next_steps": [
       "cd {{workspace_shell}}",
@@ -111,15 +102,12 @@
     ],
     "ros": {
       "build_type": "ament_python",
-      "node_dependency": "rclpy",
-      "runtime_dependencies": [
-        "launch_ros",
-        "ament_index_python"
-      ],
-      "example_dependencies": [],
-      "test_dependency": "python3-pytest"
+      "node_dependency": null,
+      "runtime_dependencies": [],
+      "example_dependencies": []
     },
-    "smoke_engine": "ros2"
+    "smoke_engine": "ros2",
+    "examples": false
   },
   "aliases": [
     "ros2-python-package"

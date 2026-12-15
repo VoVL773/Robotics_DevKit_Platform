@@ -1,90 +1,37 @@
-# robot-cli v1.1 快速上手
+# 快速上手
 
-## 安装与终端工作台
-
-需要 Python >= 3.10、venv 和网络。在仓库根目录运行一次：
+## 本地安装
 
 ```bash
-bash setup.sh
+bash setup.sh --desktop
 ```
 
-脚本创建或复用 `rdk/.venv`，安装运行依赖，将 `ros-cli` 启动入口放入 `~/.local/bin`，
-并自动配置 Bash 的交互/登录终端 PATH；使用 Zsh 时也配置对应的 `.zshrc` 和 `.zprofile`。
-用户现有配置保留，首次修改前保存 `<原文件>.ros-cli.bak`。重复执行不会追加重复区块。
-新开一个终端后，在任意工作目录输入 `ros-cli` 即可启动，不需要激活环境或进入仓库。
-当前终端若尚未包含启动目录，脚本会显示立即生效的命令。
+Python 3.10+；首次安装 CLI 依赖需要网络。桌面端使用系统 Python + GTK 4 + libadwaita。
+Ubuntu 缺少运行库时安装 `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-markdown-it`，不需要 GTK 开发包或前端构建工具。
+从应用菜单打开 **Robotics DevKit**，或运行 `rdk-desktop`；只安装 CLI 使用 `bash setup.sh`。
+已有 Python 环境，只更新及注册桌面软件时运行 `bash desktop/scripts/install-local.sh`。
 
-裸命令进入 Textual 全屏终端工作台，不需要浏览器或桌面窗口。
+桌面程序安装在 `~/.local/lib/robotics-devkit`，模板和 CLI 使用同一份存储。
+本地版本的 Python 后端仍依赖仓库内 `.venv`；移动仓库后需要重新配置启动入口。
+应用菜单启动无需终端；ROS 页可选本机已安装的 Humble / Jazzy。工作空间覆盖环境可先 source 后从终端启动。
+容器暂只读查看，不提供删除、启动或停止。
 
-- **项目创建**：左侧先选择模板，再选择对应版本，默认选中最新的已发布且启用版本；右侧表单按版本参数动态生成，支持下拉框、默认值与输入校验。
-  所有模板均可选择“生成示例代码 / 不生成示例代码”，默认生成。填写生成位置后，可勾选 Git、CI、构建测试和“成功后自动退出”。创建按钮固定在底部，长表单可滚动。
-- **模板管理**：用鼠标或方向键选择版本，查看维护者、依赖、环境、变更日志和参数；可新建草稿、导入、启停与记录评审发布。
-  新建和导入表单可展开；模板文件仍在命令输出/详情中显示的目录编辑。
-- **环境检查**：查看当前终端的系统、Python、ROS、colcon 和 PyTorch 安装状态。
-- **构建日志**：生成、Git、colcon、训练和测试在独立后台进程中运行，输出实时滚动，失败后保留表单与文件。
-  可以切回配置页查看参数，也可点击“取消任务”终止进程组。
+## 创建项目
 
-按 Tab / Shift+Tab 切换焦点，Enter 操作按钮，空格勾选复选框；鼠标点击标签页、下拉框与按钮。
-F5 刷新模板和环境，Ctrl+L 打开日志，Ctrl+Q 或 Ctrl+C 清理当前任务并退出。
-建议终端至少 80×24，较长表单使用鼠标滚轮或键盘滚动；较宽窗口可显示更多信息。
-切换前请先保存参数；刷新同一模板时会保留已填值。
+`ros-cli` 进入项目创建向导，模板编号输入 0 退出。`--help` 查看创建子命令，`--version` 查看版本。
+命令行创建 ROS 项目仍需先加载对应发行版；已有项目不会覆盖。
+旧 `template` / `env` / `theme` / `doctor` 子命令保留兼容，桌面管理为主要入口。
 
-“构建并执行冒烟测试”默认不勾选，依赖须预先安装。ROS 环境必须在启动界面的终端加载，
-运行中的界面不会加载其他终端的环境变量；source ROS 后重新启动即可。
-取消或失败后保留已生成文件，已有项目不会覆盖；若项目已生成，可进入该目录手动重试构建，
-或改用新的项目名/目录。
-
-旧版逐步问答向导可继续使用：
-
-```bash
-robot-cli --wizard
-```
-
-不支持全屏交互的终端或重定向环境请使用 `--wizard` 或子命令。
-`--help` 查看所有非交互子命令，`--version` 查看 CLI 版本。
-界面、帮助说明和业务提示使用中文；框架参数错误保留原始文本、异常类型和退出码。
-Docker、ROS 和构建日志保留原文，已知失败可附加中文建议；例如查询版本使用 `--version`。
-
-ROS 模板 1.1 支持 Ubuntu 22.04 + Humble 或 Ubuntu 24.04 + Jazzy；跨发行版使用容器，见 [环境管理](environments.md)。
-模板管理不检查 ROS；`--help` 查看所有非交互子命令，`--version` 查看 CLI 版本。
-
-### 配置选项与开发安装
-
-脚本可以从任何目录通过绝对路径运行。可选择 Python、虚拟环境及命令目录：
-
-```bash
-bash setup.sh --python python3.12 --venv ./rdk/.venv --bin-dir "$HOME/.local/bin"
-```
-
-已经安装 CLI、只需修复启动入口和 PATH 时，可以离线执行：
-
-```bash
-bash setup.sh --launcher-only
-```
-
-Ubuntu 缺少 venv 时先安装 `python3-venv`（非默认 Python 可能需要对应版本的 venv 包）。
-同名启动入口若属于其他程序，脚本会报错并保留原文件；原先指向同一 CLI 的软链接可自动迁移。
-支持 Bash/Zsh；Fish 等其他终端需自行把命令目录加入 PATH。
-相对输出路径以启动时的当前目录为准。仓库和 `.venv` 需保留在原位置；移动后重新创建环境并运行配置脚本。
-
-开发者需要测试依赖时，在仓库根目录执行：
-
-```bash
-rdk/.venv/bin/python -m pip install -e ./templates -e './rdk[dev]' wheel
-rdk/.venv/bin/python -m pytest -q rdk/tests
-```
-
-`ros-cli` 支持 `--help`、`--wizard` 和全部现有子命令。
-`robot-cli` 是同一程序的另一个安装入口，可在虚拟环境内使用。
-
-## 两个内置模板
+## 内置模板
 
 | 名称 | 生成内容 | 运行环境 |
 | --- | --- | --- |
-| `ros2-cpp` | C++17 节点、CMake、参数、Launch、gtest、文档 | Ubuntu 22.04 + Humble / Ubuntu 24.04 + Jazzy（模板 1.1） |
-| `ros2-python` | Python 节点、ament 打包、参数、Launch、pytest、文档 | Ubuntu 22.04 + Humble / Ubuntu 24.04 + Jazzy（模板 1.1） |
+| `ros2-cpp` | 原生 ament_cmake 骨架、默认 CMake 和测试 | Ubuntu 22.04 + Humble / Ubuntu 24.04 + Jazzy（模板 1.1） |
+| `ros2-python` | 原生 ament_python 骨架、默认 setup.py 和测试 | Ubuntu 22.04 + Humble / Ubuntu 24.04 + Jazzy（模板 1.1） |
+| `ros2-interfaces` | 按类型与名称生成接口文件及构建配置，字段自行填写 | Humble / Jazzy（模板 1.0） |
+| `ros2-bajie-wave` | 完整模型与 RViz 挥臂演示、标准 Python 节点入口 | Jazzy 已验证 / Humble 未实测 |
 
-当前仅保留 C++ 与 Python 模板的 `1.1.0`，旧版本和其他内置模板已移除。`ros2-cpp-package`、`ros2-cpp-template` 是 `ros2-cpp` 的别名，
+C++ 与 Python 模板为 `1.1.0`，接口模板为 `1.0.0`。`ros2-cpp-package`、`ros2-cpp-template` 是 `ros2-cpp` 的别名，
 `ros2-python-package` 是 `ros2-python` 的别名。P1 Robot Application、LeRobot Policy、Isaac Lab Task、
 Robot Deployment 尚未发布，不列为可用模板。
 
@@ -95,7 +42,7 @@ Robot Deployment 尚未发布，不列为可用模板。
 ```bash
 source /opt/ros/jazzy/setup.bash
 robot-cli project create ros2-cpp-package@1.1.0 \
-  --name demo_cpp --node-name demo_node \
+  --name demo_cpp \
   --maintainer 'Robot Team' --maintainer-email team@example.com \
   --license Apache-2.0 --ros-distro jazzy \
   --output ~/demo_ws/src --git --ci
@@ -103,11 +50,9 @@ cd ~/demo_ws
 rosdep install --from-paths src --ignore-src -r -y
 colcon build --symlink-install --packages-select demo_cpp
 source install/setup.bash
-ros2 launch demo_cpp hello.launch.py
 ```
 
-节点每秒输出日志；也可以用 `ros2 run demo_cpp demo_node` 直接启动。
-`config/hello.yaml` 中 `period` 是正数秒数，`message` 是日志内容；修改文件后重启节点。
+生成后是原生空包，不包含可运行节点。按生成的 README 添加自己的节点、依赖和安装规则后再运行。
 
 ```bash
 colcon test --packages-select demo_cpp --event-handlers console_direct+
@@ -116,18 +61,36 @@ colcon test-result --verbose
 
 Python 流程相同：将模板换成 `ros2-python@1.1.0`。
 `--smoke-test` 可在生成后执行 colcon 构建、测试和结果检查；依赖必须预先安装，CLI 不自动运行 apt/rosdep。
-自动化集成测试还会短时启动 Launch，确认日志或节点通信。
+Python/C++ 骨架的集成测试验证构建与默认测试；八界演示另外验证模型启动与关节通信。
 `--git` 只初始化本地仓库；`--ci` 只生成工作流文件，不推送到远端。
 
 ## 选择是否生成示例代码
 
-所有模板、版本及导入模板共用此选项，终端工作台和逐步向导均可选择。默认生成示例，原有用法保持兼容：
+内置 Python/C++ 模板统一生成 `ros2 pkg create` 原生骨架，保留 setup.py、setup.cfg、
+CMakeLists.txt、package.xml 和默认测试，不覆盖为精简版，也不预建 launch/config 空目录。
+新增 Python 节点在 setup.py 的 entry_points → console_scripts 中注册；
+新增 C++ 节点在 CMakeLists.txt 的 ament_package() 之前添加目标与安装规则。
+
+八界模板默认保留完整模型与挥臂演示；setup.py 保留原生布局，只追加资源安装项和 arm_wave 入口。
+接口模板按所选类型和名称生成接口文件与构建配置，字段由开发者填写。
+
+其他模板继续支持 `--examples/--no-examples`。
+模板可通过 `generation.examples: false` 固定使用骨架，并通过 `generation.skeleton` 声明追加文件。
+未声明骨架时只生成 README 与通用空目录。生成记录 `.robot-cli.json` 保存实际使用的模式。
+
+`.gitkeep` 是让 Git 记录空目录的约定文件，不是 ROS 2 构建文件；内置模板不再生成它。
+
+## ROS 信息与容器查看
+
+启动前在同一终端加载 ROS；查看工作空间自定义接口时也需加载该工作空间：
 
 ```bash
-robot-cli project create ros2-cpp --name demo_cpp --examples --output ~/demo_ws/src
-robot-cli project create ros2-python --name my_robot --no-examples --output ~/my_ws/src
+source /opt/ros/jazzy/setup.bash
+# 使用自定义接口时：source ~/你的工作空间/install/setup.bash
+rdk-desktop
 ```
 
-“不生成示例代码”仍保留可用的工程结构：ROS 模板保留打包、构建和空 launch/config 目录。构建测试选项在无示例模式下只验证骨架，不运行演示任务。
-
-模板可通过 `generation.skeleton` 提供独立的无示例文件树；未声明的模板选择无示例时仅生成 README/src/config/docs 通用骨架，不复制原模板文件。选择生成示例时仍完整渲染原模板。生成记录 `.robot-cli.json` 的 include_examples 保存本次选择。
+ROS 查询继承当前终端的 Domain ID、RMW 及发现配置，使用短时直接发现，不启动 ROS daemon。
+列表是发现结果，不代表节点进程健康；新节点未出现时可再刷新。
+容器查看使用当前 Docker context，不会进入其他容器执行 ROS 查询，也不根据镜像名推测 ROS 版本。
+没有加载 ROS 不影响模板管理和容器查看。Docker 未安装、权限不足或查询超时会显示具体错误。

@@ -12,11 +12,14 @@ from rdk_cli.commands.templates import (
 )
 
 
-def interactive_wizard():
+def interactive_wizard(creation_only=False):
     """--wizard 进入终端菜单；成功创建后返回并自动退出。"""
     while True:
-        ui.menu()
-        action = typer.prompt(ui.prompt_label('请选择'), default='1')
+        if creation_only:
+            action = '1'
+        else:
+            ui.menu()
+            action = typer.prompt(ui.prompt_label('请选择'), default='1')
         if action == '0':
             return
         if action == '2':
@@ -51,11 +54,15 @@ def interactive_wizard():
         except (store.TemplateError, OSError) as error:
             fail(str(error))
         if not available:
-            typer.echo('没有已启用的发布版本，请先导入、发布或启用模板。')
+            typer.echo('没有已启用的发布版本，请先在 rdk-desktop 中导入、发布或启用模板。')
+            if creation_only:
+                return
             continue
         ui.step('1 / 4', '选择模板')
         ui.templates(available, selectable=True)
-        choice = typer.prompt('选择模板编号', type=int)
+        choice = typer.prompt('选择模板编号（0 退出）', type=int)
+        if choice == 0:
+            return
         if not 1 <= choice <= len(available):
             typer.echo('模板编号超出范围，请重新选择。')
             continue
@@ -64,6 +71,8 @@ def interactive_wizard():
         ui.notice(f"已选择：{record['name']}@{record['version']}", 'success')
         supplied = {}
         for key, spec in record['parameters'].items():
+            if not store.parameter_active(spec, supplied):
+                continue
             label = spec.get('label', key)
             while True:
                 default = spec.get('default', None if spec.get('required') else '')
@@ -75,17 +84,18 @@ def interactive_wizard():
                     break
                 try:
                     candidate = json.loads(value) if spec['type'] != 'string' else value
-                    store.validate_value(key, candidate, spec)
+                    candidate = store.validate_value(key, candidate, spec)
                     if key == 'package_name' and (value in store.CPP_KEYWORDS or store.keyword.iskeyword(value)):
                         raise store.TemplateError('项目名不能使用 Python/C++ 关键字')
                 except (store.TemplateError, ValueError) as error:
                     ui.notice(f'参数错误：{error}，请重新输入。', 'error')
                     continue
-                supplied[key] = value
+                supplied[key] = candidate if spec['type'] == 'string' else value
                 break
         ui.step('3 / 4', '生成与验证选项')
         output = typer.prompt('生成位置（ROS 建议使用工作空间 src 目录）', default='.')
-        examples = typer.confirm('生成示例代码？（否：仅生成工程骨架）', default=True)
+        examples = (typer.confirm('生成示例代码？（否：仅生成工程骨架）', default=True)
+                    if record.get('generation', {}).get('examples') is not False else False)
         initialize_git = typer.confirm('初始化 Git 仓库？', default=False)
         generation = record.get('generation', {})
         ci_key = 'ci' if examples else 'skeleton_ci'

@@ -16,12 +16,13 @@ dev = ["pytest"]
 [project.scripts]
 robot-cli = "rdk_cli.main:app"
 ros-cli = "rdk_cli.main:app"
+rdk-desktop = "rdk_cli.desktop:main"
 
 [tool.setuptools]
 packages = ["rdk_cli", "rdk_cli.commands", "rdk_cli.environments"]
 
 [tool.setuptools.package-data]
-rdk_cli = ["environments/assets/*"]
+rdk_cli = ["environments/assets/*", "assets/*.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
