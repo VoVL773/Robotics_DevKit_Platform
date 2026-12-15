@@ -6,7 +6,7 @@
 - 本模板资源取自以下中转仓库；下列提交用于追溯当前副本，并非上述原仓库的提交号。
 - 资源取用仓库：https://github.com/VoVL773/Demo-Preliminary-Round
 - 参考提交：741c95ca6104a1dfae8924910db0cc06ff87a1cd
-- 源路径：田佳鑫_王梦琪/src/ecovacs-bajie-urdf
+- 源路径：/src/ecovacs-bajie-urdf
 - 原始包名：bajie_robot；原始维护者：alben <alben.cui@ecovacs.com>。
 - 原始 package.xml 声明 Apache-2.0；上游 README 对许可的描述不一致，分发前请核对上游实际授权。
 - 保留 STL、URDF/Xacro 的来源注释；本模板只参数化包路径，新增挥臂节点、Launch 和 RViz 配置。
