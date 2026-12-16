@@ -24,7 +24,15 @@ def setup(tmp_path, monkeypatch):
     source.mkdir()
     (source / 'markdown_view.py').write_text('# renderer')
     (source / 'main.py').write_text('import os; print(os.environ["RDK_PYTHON"])\n')
-    (source / 'setup_support.py').write_text((SCRIPTS.parent.parent / 'desktop/setup_support.py').read_text())
+    # 这里只测试注册入口、参数和后端路径传递；真实环境检查由
+    # test_desktop_setup.py 覆盖，不能在无桌面的 CI 中尝试授权安装系统库。
+    (source / 'setup_support.py').write_text('''import os
+import sys
+from pathlib import Path
+
+assert sys.argv[1:] == ['--launch']
+os.execv('/usr/bin/python3', ['/usr/bin/python3', str(Path(__file__).with_name('main.py'))])
+''')
     (source / 'styles.py').write_text((SCRIPTS.parent.parent / 'desktop/styles.py').read_text())
     return venv, home / '.local/bin', home, source
 
