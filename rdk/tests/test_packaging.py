@@ -46,12 +46,14 @@ def test_installed_wheel_contains_all_templates(tmp_path):
         assert not any('__pycache__' in name or name.endswith('.pyc') for name in archive.namelist())
         assert not any(name.startswith('rdk_templates/') for name in archive.namelist())
         assert 'rdk_cli/project_skeleton.py' in archive.namelist()
+        assert 'rdk_cli/mcp_server.py' in archive.namelist()
         assert 'rdk_cli/environments/assets/ros2-humble-dev.baseline.json' in archive.namelist()
         assert 'rdk_cli/environments/assets/ros2-jazzy-dev.baseline.json' in archive.namelist()
         entrypoints = archive.read(next(name for name in archive.namelist()
                                        if name.endswith('.dist-info/entry_points.txt'))).decode()
         assert 'ros-cli = rdk_cli.main:app' in entrypoints
         assert 'robot-cli = rdk_cli.main:app' in entrypoints
+        assert 'rdk-mcp = rdk_cli.mcp_server:main' in entrypoints
     target = tmp_path / 'installed'
     result = subprocess.run([sys.executable, '-m', 'pip', 'install', '--no-deps', '--target', str(target), str(wheel), str(template_wheel)],
                             capture_output=True, text=True, timeout=60)

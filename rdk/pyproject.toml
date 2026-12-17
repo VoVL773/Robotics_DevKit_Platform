@@ -17,6 +17,7 @@ dev = ["pytest", "setuptools>=68", "wheel"]
 robot-cli = "rdk_cli.main:app"
 ros-cli = "rdk_cli.main:app"
 rdk-desktop = "rdk_cli.desktop:main"
+rdk-mcp = "rdk_cli.mcp_server:main"
 
 [tool.setuptools]
 packages = ["rdk_cli", "rdk_cli.commands", "rdk_cli.environments"]
