@@ -5,16 +5,21 @@ from rdk_cli.cli_locale import ChineseTyper
 from rdk_cli.commands.common import fail
 from rdk_cli.commands.environments import app as env_app, doctor
 from rdk_cli.commands.projects import app as project_app
+from rdk_cli.commands.ros import app as ros_app
 from rdk_cli.commands.templates import app as template_app
 from rdk_cli.commands.theme import app as theme_app
+from rdk_cli.commands.workspace import node_app, workspace_app
 from rdk_cli.version import cli_version
 
 app = ChineseTyper(help='robot-cli：从已安装模板创建项目。模板及运行环境管理请使用 rdk-desktop。')
 app.add_typer(template_app, name='template', hidden=True)
 app.add_typer(project_app, name='project')
+app.add_typer(workspace_app, name='workspace')
+app.add_typer(node_app, name='node')
+app.add_typer(ros_app, name='ros')
 app.add_typer(env_app, name='env', hidden=True)
 app.add_typer(theme_app, name='theme', hidden=True)
-app.command('doctor', hidden=True)(doctor)
+app.command('doctor')(doctor)
 
 
 @app.callback(invoke_without_command=True)
