@@ -101,9 +101,11 @@ devcontainer up --workspace-folder . \
 Dev Container 的构建 context 是配置父目录；工作空间挂载用户传入的 workspace folder。
 Dev Container 默认以 root 连接，团队可在配置评审时设置合适的 `remoteUser`；CLI 创建的容器使用宿主机 UID/GID。
 
-CPU 发布基线随安装包提供：基础镜像固定 registry digest，APT 安装事务中新增/升级的全部包精确固定版本，
-基础镜像已有包由 digest 固定。ROS 仓库公钥按 SHA256 校验；Python CLI 和测试依赖及训练依赖精确固定版本。
-不同机器首次配置也使用同一发布基线，**不会各自解析 latest**。
+CPU 发布基线随安装包提供：基础镜像固定 registry digest，`apt.lock` 固定所需安装的顶级 APT 包名列表
+（不锁定 Ubuntu/ROS 上游会频繁撤下的补丁小版本号，避免软件源安全更新导致构建中断）；
+基础镜像已有包由 digest 固定，实际构建安装的完整 APT 版本会写入镜像内 `/opt/robot-cli/dpkg.lock` 留档审计。
+ROS 仓库公钥按 SHA256 校验；Python CLI、测试依赖及训练依赖精确固定版本。
+不同机器首次配置也使用同一发布基线，**不会各自解析 latest 镜像标签**。
 
 构建后在镜像 `/opt/robot-cli/` 保存环境锁、完整 dpkg/Python 清单。
 本地 `build.json` 记录镜像 ID，`verification.json` / `host-verification.json` 记录实际验收结果。
@@ -116,10 +118,10 @@ robot-cli env configure ros2-humble-dev --root ./team-environments --update-lock
 robot-cli env build ros2-humble-dev --root ./team-environments --container
 ```
 
-`--update-lock` 才会重新解析上游镜像标签、ROS 公钥与 APT 安装事务，并在 `history/` 记录前后锁。
+`--update-lock` 才会重新解析上游镜像标签、ROS 公钥，并干跑校验 APT 顶级包名列表是否可解析，在 `history/` 记录前后锁。
 CLI 源码或上下文被修改时会拒绝使用旧锁，要求显式更新。
 更新上游后应评审锁差异、执行 `env verify`，再由维护者发布新的环境版本/基线。
-上游撤下某个 APT 精确版本时构建会明确失败，不会静默换包；长期复现还应使用团队 APT/Python 镜像与制品归档。
+若 APT 包名被上游移除或旧锁里手工固定了已撤下版本，构建会明确失败，不会静默换包；长期比特级复现还应使用预构建镜像归档或团队 APT/Python 镜像。
 精确 Python 版本锁不等于跨平台二进制认证，当前基线面向 **linux/amd64**。
 
 ### 构建失败与 Python 解释器

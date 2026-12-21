@@ -5,7 +5,6 @@ from importlib.resources import files
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import selectors
 import signal
@@ -173,6 +172,16 @@ def verify_context(context: Path, profile: Profile, with_torch: bool):
     return lock
 
 
+def apt_packages(profile: Profile) -> list[str]:
+    """返回环境基线所需安装的顶级 APT 包名列表（不锁上游瞬态补丁号，避免撤包导致构建中断）。"""
+    return sorted([
+        'build-essential', 'cmake', 'git', 'python3-venv', 'python3-pip', 'python3-yaml',
+        'python3-colcon-common-extensions', f'ros-{profile.ros}-ros-base',
+        f'ros-{profile.ros}-demo-nodes-cpp', f'ros-{profile.ros}-ament-cmake-gtest',
+        f'ros-{profile.ros}-ament-cmake-pytest', f'ros-{profile.ros}-xacro',
+    ])
+
+
 def configure(profile: Profile, context: Path, update=False, with_torch=False):
     """解析上游一次并导出可审查上下文；锁定版本不可用时失败，不自动升级。"""
     if (context / 'environment.lock.json').exists() and not update:
@@ -209,16 +218,12 @@ def configure(profile: Profile, context: Path, update=False, with_torch=False):
                     (stage / 'ros.key').write_bytes(response.read())
             except OSError as error:
                 raise EnvironmentError(f'无法获取 ROS 仓库公钥：{error}') from error
-            packages = ['build-essential', 'cmake', 'git', 'python3-venv', 'python3-pip', 'python3-yaml',
-                        'python3-colcon-common-extensions', f'ros-{profile.ros}-ros-base',
-                        f'ros-{profile.ros}-demo-nodes-cpp', f'ros-{profile.ros}-ament-cmake-gtest',
-                        f'ros-{profile.ros}-ament-cmake-pytest', f'ros-{profile.ros}-xacro']
-            result = run(['docker', 'run', '--rm', '--platform', 'linux/amd64', '--user', '0',
-                          '--mount', f'type=bind,src={stage},dst=/input,readonly',
-                          '--entrypoint', 'bash', base, '-c', BOOTSTRAP + ' '.join(packages)],
-                         capture_output=True, timeout=600)
-            versions = re.findall(r'^Inst ([^ ]+)(?: \[[^]]+\])? \(([^ ]+)', result.stdout, re.MULTILINE)
-            (stage / 'apt.lock').write_text(''.join(f'{name}={version}\n' for name, version in sorted(versions)))
+            packages = apt_packages(profile)
+            run(['docker', 'run', '--rm', '--platform', 'linux/amd64', '--user', '0',
+                 '--mount', f'type=bind,src={stage},dst=/input,readonly',
+                 '--entrypoint', 'bash', base, '-c', BOOTSTRAP + ' '.join(packages)],
+                capture_output=True, timeout=600)
+            (stage / 'apt.lock').write_text(''.join(f'{name}\n' for name in packages))
         for name in ('Dockerfile', 'requirements.lock', 'CHANGELOG.md'):
             shutil.copyfile(ASSETS / name, stage / name)
         dockerfile = stage / 'Dockerfile'
