@@ -1,5 +1,10 @@
 # 开发环境版本记录
 
+## 基线维护 — 2026-12-21
+
+- Humble/Jazzy CPU 基线与 `--update-lock` 改为在 `apt.lock` 中只锁定顶级 APT 包名，不再写死 Ubuntu/ROS 软件源会频繁撤下的补丁小版本号，避免上游安全更新导致 CI 与首次构建反复失败。
+- 继续严格锁定基础镜像 digest、ROS 公钥 SHA256 与 Python 依赖锁（`requirements.lock` / `framework.lock`）；镜像构建完成后仍会在 `/opt/robot-cli/dpkg.lock` 保存实际安装的完整 dpkg 版本清单以便审计。
+
 ## 基线维护 — 2026-12-15
 
 - 刷新 Humble/Jazzy CPU 基线的 APT 事务锁，替换已从软件源撤下的版本，保留原基础镜像 digest。

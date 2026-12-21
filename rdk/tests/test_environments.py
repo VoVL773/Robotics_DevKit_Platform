@@ -226,13 +226,50 @@ def test_first_configuration_uses_shared_immutable_baseline(monkeypatch, tmp_pat
     assert lock['base_digest'] == baseline['base_digest']
     assert '@sha256:' in lock['base_digest']
     assert (generated / 'apt.lock').read_text() == baseline['apt']
-    assert f'ros-{profile.ros}-xacro=' in baseline['apt']
+    lines = baseline['apt'].splitlines()
+    assert lines == context.apt_packages(profile)
+    assert all('=' not in line for line in lines)
     assert baseline['base_digest'] in (generated / 'Dockerfile').read_text()
     assert context.verify_context(generated, profile, False) == lock
     devconfig = generated / '.devcontainer/devcontainer.json'
     devconfig.write_text('{}')
     with pytest.raises(EnvironmentError, match='内容已变化'):
         context.verify_context(generated, profile, False)
+
+
+@pytest.mark.parametrize('name', ['ros2-humble-dev', 'ros2-jazzy-dev'])
+def test_update_lock_writes_package_names_without_transient_versions(monkeypatch, tmp_path, name):
+    from io import BytesIO
+    calls = []
+    digest = f'ros@sha256:{"a" * 64}'
+
+    def fake_run(command, **kw):
+        calls.append(command)
+        if command[:3] == ['docker', 'image', 'inspect']:
+            return SimpleNamespace(stdout=json.dumps([{'RepoDigests': [digest]}]))
+        if command[:2] == ['docker', 'run']:
+            return SimpleNamespace(stdout='Inst git (1:2.43.0-1ubuntu7.99 Ubuntu:24.04/noble)\n')
+        return SimpleNamespace(stdout='')
+
+    class FakeResponse(BytesIO):
+        def __enter__(self):
+            return self
+        def __exit__(self, *exc):
+            self.close()
+
+    monkeypatch.setattr(context, 'run', fake_run)
+    monkeypatch.setattr(context, 'urlopen', lambda url, timeout=30: FakeResponse(b'fake-ros-key'))
+    profile = get_profile(name)
+    generated = tmp_path / 'ctx'
+    lock = context.configure(profile, generated, update=True)
+    dry_run = [cmd for cmd in calls if cmd[:2] == ['docker', 'run']]
+    assert len(dry_run) == 1
+    assert 'apt-get -s install --no-install-recommends' in dry_run[0][-1]
+    apt_lines = (generated / 'apt.lock').read_text().splitlines()
+    assert apt_lines == context.apt_packages(profile)
+    assert all('=' not in line for line in apt_lines)
+    assert lock['base_digest'] == digest
+    assert context.verify_context(generated, profile, False) == lock
 
 
 def test_reuse_route_does_not_create_new_environment(monkeypatch, tmp_path):
