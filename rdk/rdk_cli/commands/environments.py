@@ -7,7 +7,7 @@ from rdk_cli.cli_locale import ChineseTyper
 from rich.console import Console
 from rich.table import Table
 
-from rdk_cli.commands.common import fail
+from rdk_cli.commands.common import emit_json, fail
 from rdk_cli.environments import containers
 from rdk_cli.environments.context import configure, write_json
 from rdk_cli.environments.doctor import diagnose
@@ -47,16 +47,17 @@ def doctor(
     as_json: bool = typer.Option(False, '--json'),
     output: Path | None = typer.Option(None, '--output', help='保存 JSON 报告'),
     template: str | None = typer.Option(None, '--template', help='同时核对模板兼容声明'),
+    workspace: Path | None = typer.Option(None, '--workspace', help='待诊断的工作空间目录（默认当前目录）'),
 ):
     """只读诊断；宿主机或容器路线可用时成功，否则退出码 1。"""
     try:
         from rdk_cli import template_store
         record = template_store.resolve(template) if template else None
-        report = diagnose(get_profile(profile), Path.cwd(), record)
+        report = diagnose(get_profile(profile), workspace or Path.cwd(), record)
         if output:
             write_json(output, report.data())
         if as_json:
-            typer.echo(json.dumps(report.data(), ensure_ascii=False, indent=2))
+            emit_json(report.data())
         else:
             table = Table(title=f'环境兼容性诊断 · {report.profile.name}')
             for label in ('检查', '结果', '事实 / 修复建议'):
@@ -71,7 +72,7 @@ def doctor(
         if not report.host_ready and not report.container_ready:
             raise typer.Exit(1)
     except (EnvironmentError, OSError, ValueError) as error:
-        fail(str(error))
+        fail(str(error), as_json=as_json)
 
 
 @app.command('configure')
